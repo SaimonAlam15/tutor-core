@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from tutor_core.prompts import PROMPT_PATH
+
+
+class Settings(BaseSettings):
+    """Read from the environment, then from .env in the working directory."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    tutor_provider: Literal["mock", "anthropic", "openai"] = "mock"
+    tutor_model: str | None = None
+    tutor_prompt_path: str = str(PROMPT_PATH)
+    openai_api_key: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = None
+
+    def api_key(self) -> str | None:
+        key = {"openai": self.openai_api_key,
+               "anthropic": self.anthropic_api_key}.get(self.tutor_provider)
+        return key.get_secret_value() if key else None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
