@@ -30,6 +30,16 @@ class Flags(BaseModel):
     unclear_question: bool = False
 
 
+class Verification(BaseModel):
+    """How the app checked a solution's final answer.
+    verified: an independent check agreed. corrected: the first solution failed the check and a
+    regenerated one passed. unverified: it still disagreed, so the message carries a caution.
+    unchecked: nothing could check it (e.g. no checkable and no second solve)."""
+
+    status: Literal["verified", "corrected", "unverified", "unchecked"]
+    method: Literal["sympy", "second_solve", "none"]
+
+
 class TutorReply(BaseModel):
     step: Step
     message: str
@@ -38,6 +48,8 @@ class TutorReply(BaseModel):
     objective_tags: list[str] = []
     check_question: str | None = None
     answer_verdict: Verdict | None = None  # check_feedback only
+    checkable: dict | None = None  # solution only: what the app re-computes with SymPy
+    verification: Verification | None = None  # solution only, set by the app
     flags: Flags = Flags()
 
 

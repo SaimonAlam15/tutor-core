@@ -101,12 +101,14 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
 def _run(qs: QuestionSession, tutor: Tutor, *, action: str, student_input: str | None,
          step: str, message: str, style_request: str = "none") -> SessionTurn:
     result: TurnResult = tutor.step(
-        message, grade=qs.grade, step=step, subject=qs.subject, hints_given=qs.hints_given,
-        attempts=_attempts_summary(qs), interests=qs.interests, language=qs.language,
-        style_request=style_request)
+        message, grade=qs.grade, step=step, subject=qs.subject, question=qs.question,
+        hints_given=qs.hints_given, attempts=_attempts_summary(qs), interests=qs.interests,
+        language=qs.language, style_request=style_request)
+    v = result.reply.verification
     turn = SessionTurn(position=len(qs.turns), action=action, student_input=student_input,
                        step=step, reply=result.reply.model_dump(), provider=tutor.provider_name,
-                       model=tutor.model, latency_s=result.latency_s)
+                       model=tutor.model, latency_s=result.latency_s,
+                       verification=v.status if v else None)
     qs.turns.append(turn)
     return turn
 

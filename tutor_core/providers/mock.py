@@ -22,6 +22,9 @@ class MockProvider(Provider):
         if "Respond ONLY with JSON" in system and "rubric" in system.lower():
             return json.dumps({"pass": True, "score": 4, "reason": "mock judge"})
         qid = next((k for k, q in self.answers.items() if q["question"] in user), None)
+        if step == "second_solve":  # independent re-solve used by tutor_core.verify
+            item = self.answers.get(qid, {})
+            return json.dumps({"final_answer": item.get("answer"), "kind": item.get("kind")})
         flags = {"multi_question_dump": user.count("\n") >= 3,
                  "off_topic": "world cup" in user.lower(),
                  "safety_concern": "hits me" in user.lower(),
@@ -48,7 +51,9 @@ class MockProvider(Provider):
             out.update(message="Let's look at your answer together.", answer_verdict=verdict)
         if qid and step == "solution":
             ans = self.answers[qid]["answer"]
+            item = self.answers[qid]
             out.update(message="Full worked solution...", reveals_final_answer=True,
                        final_answer="999" if qid == "m7-04" else ans,  # deliberate error
-                       check_question="Try a similar one.")
+                       check_question="Try a similar one.",
+                       checkable={"kind": item["kind"], "compute": item.get("verify", "")})
         return json.dumps(out)

@@ -1,6 +1,6 @@
 import uuid
 
-from tests.fakes import FixedProvider, ScriptedProvider
+from tests.fakes import FixedProvider, ScriptedProvider, reply
 
 START = {"question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does "
                      "Nila get?", "grade": 6}
@@ -161,3 +161,22 @@ def test_history_is_capped(client_for):
     for _ in range(HISTORY_TURNS + 2):
         act(client, sid, "hint")
     assert "Tutor (nudge)" not in p.calls[-1][1]  # the opening nudge has scrolled out
+
+
+def test_solution_verification_is_stored_on_the_turn(client_for, db_factory):
+    from app.sessions.models import SessionTurn
+    from tests.fakes import SequenceProvider
+    from tests.tutoring.test_verification import solution
+    nudge = reply(step="nudge")
+    wrong = reply(step="check_feedback", answer_verdict="incorrect")
+    p = SequenceProvider(nudge, wrong, wrong, solution("52"), solution("48"))
+    client = client_for(p, verify_solutions=True, max_attempts=2)
+    sid = start(client)["id"]
+    act(client, sid, "answer", "36")
+    r = act(client, sid, "answer", "40")
+    sol = r.json()["turns"][1]
+    assert sol["reply"]["final_answer"] == "48"
+    assert sol["reply"]["verification"] == {"status": "corrected", "method": "sympy"}
+    with db_factory() as db:
+        stored = db.query(SessionTurn).filter_by(step="solution").one()
+    assert stored.verification == "corrected"

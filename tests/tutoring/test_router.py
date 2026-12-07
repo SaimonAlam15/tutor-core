@@ -13,7 +13,8 @@ def make_client(provider: Provider) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_provider] = lambda: provider
     # don't read the developer's .env
-    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, tutor_provider="mock")
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, tutor_provider="mock",
+                                                              verify_solutions=False)
     return TestClient(app)
 
 

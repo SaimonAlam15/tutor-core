@@ -59,6 +59,7 @@ Respond with **only** a JSON object, no text outside it:
   "objective_tags": ["<short syllabus topic names, e.g. 'adding fractions', 'linear equations'>"],
   "check_question": "<a similar practice question for the solution step, otherwise null>",
   "answer_verdict": "<correct | incorrect | not_an_attempt for the check_feedback step, otherwise null>",
+  "checkable": <for the solution step: {"kind": "...", "compute": "..."} (see below), otherwise null>,
   "flags": {
     "multi_question_dump": false,
     "off_topic": false,
@@ -69,3 +70,9 @@ Respond with **only** a JSON object, no text outside it:
 ```
 
 `final_answer` format: plain text the app can check automatically. Examples: `3/4`, `12.5`, `x = 7`, `x = -2 or x = 3`, `x = 2, y = -1`, `45 degrees`, `28.3 cm^2`. Give exact values where the question asks for exact values; otherwise round as the question says (default 3 significant figures).
+
+`checkable` (solution step only) lets the app re-calculate your answer with SymPy before the student sees it:
+- `kind`: one of `number`, `expr`, `solutions`, `assignment`, `inequality`, `line`.
+- `compute`: one SymPy expression, built from the numbers in the question, whose value is the exact answer. Use only numbers, `+ - * / **`, brackets, the variables `x y z n a b c t r k m p q`, and these functions: `Rational sqrt cbrt root pi Abs floor ceiling gcd lcm factorial binomial sin cos tan asin acos atan rad deg log exp Eq solve reduce_inequalities expand factor simplify diff Min Max`. Angles in degrees go through `rad(...)`, e.g. `sin(rad(30))`. Use `Rational(3, 4)` for exact fractions. No text, no `=` (use `Eq`), no other names.
+- Examples: "Find 20% of 450" → `{"kind": "number", "compute": "Rational(20, 100) * 450"}`; "Solve x^2 - 7x + 10 = 0" → `{"kind": "solutions", "compute": "solve(Eq(x**2 - 7*x + 10, 0), x)"}`; "Solve 3x + y = 9 and x - y = 3" → `{"kind": "assignment", "compute": "solve([Eq(3*x + y, 9), Eq(x - y, 3)], [x, y])"}`; "Expand (x + 2)(x - 6)" → `{"kind": "expr", "compute": "expand((x + 2)*(x - 6))"}`; "Solve 4x + 1 > 9" → `{"kind": "inequality", "compute": "reduce_inequalities(4*x + 1 > 9, x)"}`.
+- Set up `compute` from the question itself, not from your final number, so it is a real check.

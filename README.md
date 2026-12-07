@@ -34,6 +34,8 @@ evals/
   run_evals.py              runs the prompt against a model and reports passes/failures
   run_session_evals.py      replays the scripted sessions through the sessions API: no
                             answer before it's earned, ladder steps as expected, solutions right
+  run_verify_evals.py       measures the live solution check: false alarms, wrong answers
+                            caught (real and seeded), added latency
   results/                  one JSONL file per run (raw model output included)
 ```
 
@@ -65,6 +67,7 @@ python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --ids b
 python evals/run_evals.py --provider openai --model <model> --maths evals/leak_traps_v0.jsonl --only maths
 python evals/run_session_evals.py --provider mock      # expect exactly 1 failure: s05's planted leak
 python evals/run_session_evals.py --provider openai --model <model> --judge --judge-model <other>
+python evals/run_verify_evals.py --provider openai --model <model> --verifier-model <other>
 ```
 
 Run 3 and 4 on every prompt change and every model change. Compare cheap vs strong models: the plan is a
@@ -101,6 +104,19 @@ generated file, then `alembic upgrade head`.
 It returns `{"reply": {...the policy's JSON...}, "meta": {"provider", "model", "latency_s"}}`.
 The requested `step` always wins over the step the model writes, and `final_answer` is
 cleared on every step except `solution`. A model error or invalid model output gives a 502.
+
+### Solution checking
+
+Every `solution` step is checked before it is returned (`tutor_core/verify.py`, on by default;
+`VERIFY_SOLUTIONS=false` turns it off). The model also returns `checkable`: a SymPy expression
+that computes the answer from the question (e.g. `solve(Eq(x**2 - 5*x + 6, 0), x)`). The app
+evaluates it in a worker process (whitelisted names only, no strings or attributes, 3 s timeout)
+and compares it with `final_answer`, allowing for the rounding the answer shows. If there is no
+usable `checkable`, a second model call (`VERIFIER_MODEL`, default `TUTOR_MODEL`) re-solves the
+question and the answers are compared. On a mismatch the solution is regenerated once; if it still
+fails, the reply is marked `unverified` and its message starts with a caution. The reply's
+`verification` is `{"status": verified|corrected|unverified|unchecked, "method": sympy|second_solve}`,
+and session turns store the status in `session_turns.verification`.
 
 ### Question sessions
 

@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # local default matches docker-compose.yml; set DATABASE_URL elsewhere
     database_url: str = "postgresql+psycopg://tutor:tutor@localhost:5434/tutor_core"
 
+    # check each solution's final answer before showing it (see tutor_core/verify.py)
+    verify_solutions: bool = True
+    verifier_model: str | None = None  # second-solve model; defaults to tutor_model
+
     # question-session hint ladder (see app/sessions/ladder.py)
     max_attempts: int = 3
     solution_after_attempts: int = 2
