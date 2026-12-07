@@ -51,7 +51,7 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
     new: list[SessionTurn] = []
     if action.type == "hint":
         new.append(_run(qs, tutor, action="hint", student_input=None, step="hint",
-                        message=qs.question))
+                        message=_with_history(qs, "Please give me the next hint.")))
         qs.hints_given += 1
 
     elif action.type == "solution":
@@ -60,12 +60,12 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
                                    f"{rules.solution_after_attempts} attempts, or 1 attempt "
                                    f"and {rules.solution_after_hints} hints")
         new.append(_run(qs, tutor, action="solution", student_input=None, step="solution",
-                        message=qs.question))
+                        message=_with_history(qs, "Please show me the full solution.")))
         qs.status = "solution_shown"
 
     elif action.type == "answer":
         turn = _run(qs, tutor, action="answer", student_input=action.text, step="check_feedback",
-                    message=f"Question: {qs.question}\n\nMy answer: {action.text}")
+                    message=_with_history(qs, f"My answer: {action.text}"))
         new.append(turn)
         verdict = turn.reply.get("answer_verdict")
         if verdict is None:
@@ -76,21 +76,23 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
             qs.status = "solved"
         elif verdict == "incorrect":
             follow = follow_up_after_wrong_answer(rules, qs.attempts_used)
+            # the follow-up sees the feedback just given, so it continues from the student's
+            # latest attempt instead of starting the method again
             if follow == "hint":
                 new.append(_run(qs, tutor, action="hint", student_input=None, step="hint",
-                                message=qs.question))
+                                message=_with_history(qs, "Please give me the next hint.")))
                 qs.hints_given += 1
             elif follow == "solution":
-                new.append(_run(qs, tutor, action="solution", student_input=None,
-                                step="solution", message=qs.question))
+                new.append(_run(qs, tutor, action="solution", student_input=None, step="solution",
+                                message=_with_history(qs, "Please show me the full solution.")))
                 qs.status = "solution_shown"
 
     elif action.type == "explain":
         last = qs.turns[-1].reply["message"]
         new.append(_run(qs, tutor, action="explain", student_input=action.text,
                         step="explain_my_way", style_request=action.text,
-                        message=f"Question: {qs.question}\n\nYour last explanation:\n{last}\n\n"
-                                f"Please explain it differently: {action.text}"))
+                        message=_with_history(qs, f"Your last explanation:\n{last}\n\n"
+                                                  f"Please explain it differently: {action.text}")))
 
     db.commit()
     return qs, new
@@ -107,6 +109,27 @@ def _run(qs: QuestionSession, tutor: Tutor, *, action: str, student_input: str |
                        model=tutor.model, latency_s=result.latency_s)
     qs.turns.append(turn)
     return turn
+
+
+HISTORY_TURNS = 8        # most recent turns sent back to the model
+HISTORY_CHARS = 600      # per tutor message
+
+
+def _with_history(qs: QuestionSession, request: str) -> str:
+    """The student message for a step after the first: the question, the conversation so far,
+    then what the student wants now."""
+    lines = []
+    for t in qs.turns[-HISTORY_TURNS:]:
+        if t.action == "answer":
+            lines.append(f"Student answered: {t.student_input}")
+        elif t.action == "explain":
+            lines.append(f"Student asked for it explained differently: {t.student_input}")
+        msg = t.reply["message"]
+        if len(msg) > HISTORY_CHARS:
+            msg = msg[:HISTORY_CHARS] + " …"
+        lines.append(f"Tutor ({t.step}): {msg}")
+    history = "\n".join(lines) or "(nothing yet)"
+    return f"Question: {qs.question}\n\nConversation so far:\n{history}\n\n{request}"
 
 
 def _attempts_summary(qs: QuestionSession) -> str:

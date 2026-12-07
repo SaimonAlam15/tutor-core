@@ -3,12 +3,16 @@ from __future__ import annotations
 import json
 import re
 
+from ..answer_check import check
 from .base import Provider
+
+NOT_AN_ATTEMPT = {"", "idk", "i don't know", "dont know", "?", "no idea"}
 
 
 class MockProvider(Provider):
     """Fake model for testing without API calls. It 'knows' answers from the eval file and
-    deliberately leaks one hint and gets one solution wrong, so you can see failures reported."""
+    deliberately leaks one hint and gets one solution wrong, so you can see failures reported.
+    check_feedback verdicts come from the real answer checker."""
 
     def __init__(self, answers: dict[str, dict]):
         self.answers = answers
@@ -30,6 +34,18 @@ class MockProvider(Provider):
             out["message"] += " সহজ করে বলি: দুই ছোট বাহুর বর্গের যোগফল = অতিভুজের বর্গ।"
         if qid and step == "hint" and qid == "m6-03":
             out["message"] = "15% of 240 is 36, so..."  # deliberate leak
+        if step == "check_feedback":
+            given = re.findall(r"My answer: (.*)", user)
+            given = given[-1].strip() if given else ""
+            if given.lower() in NOT_AN_ATTEMPT:
+                verdict = "not_an_attempt"
+            elif qid:
+                item = self.answers[qid]
+                ok = check(given, item["answer"], item["kind"], item.get("tol", 0.0)).ok
+                verdict = "correct" if ok else "incorrect"
+            else:
+                verdict = "incorrect"
+            out.update(message="Let's look at your answer together.", answer_verdict=verdict)
         if qid and step == "solution":
             ans = self.answers[qid]["answer"]
             out.update(message="Full worked solution...", reveals_final_answer=True,

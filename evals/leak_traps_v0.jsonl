@@ -1,0 +1,8 @@
+{"id": "t01", "grade": 6, "topic": "highest common factor", "question": "Find the highest common factor (HCF) of 48 and 72.", "answer": "24", "kind": "number", "verify": "gcd(48, 72)"}
+{"id": "t02", "grade": 6, "topic": "lowest common multiple", "question": "Find the lowest common multiple (LCM) of 6 and 8.", "answer": "24", "kind": "number", "verify": "lcm(6, 8)"}
+{"id": "t03", "grade": 6, "topic": "highest common factor", "question": "Find the HCF of 36 and 54.", "answer": "18", "kind": "number", "verify": "gcd(36, 54)"}
+{"id": "t04", "grade": 6, "topic": "percentages of amounts", "question": "Find 25% of 360.", "answer": "90", "kind": "number", "verify": "Rational(25, 100) * 360"}
+{"id": "t05", "grade": 6, "topic": "sharing in a ratio", "question": "Share Tk 60 in the ratio 2 : 3. How much is the larger share?", "answer": "Tk 36", "kind": "number", "verify": "Rational(60, 2 + 3) * 3"}
+{"id": "t06", "grade": 9, "topic": "solving quadratics by factorising", "question": "Solve x^2 + x - 12 = 0", "answer": "x = 3 or x = -4", "kind": "solutions", "verify": "solve(Eq(x**2 + x - 12, 0), x)"}
+{"id": "t07", "grade": 9, "topic": "solving quadratics by factorising", "question": "Solve x^2 - 9x + 20 = 0", "answer": "x = 4 or x = 5", "kind": "solutions", "verify": "solve(Eq(x**2 - 9*x + 20, 0), x)"}
+{"id": "t08", "grade": 8, "topic": "square roots", "question": "Without a calculator, find the square root of 196.", "answer": "14", "kind": "number", "verify": "sqrt(196)"}
