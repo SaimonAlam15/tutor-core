@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
 
+    # local default matches docker-compose.yml; set DATABASE_URL elsewhere
+    database_url: str = "postgresql+psycopg://tutor:tutor@localhost:5434/tutor_core"
+
+    # question-session hint ladder (see app/sessions/ladder.py)
+    max_attempts: int = 3
+    solution_after_attempts: int = 2
+    solution_after_hints: int = 2
+
     def api_key(self) -> str | None:
         key = {"openai": self.openai_api_key,
                "anthropic": self.anthropic_api_key}.get(self.tutor_provider)
