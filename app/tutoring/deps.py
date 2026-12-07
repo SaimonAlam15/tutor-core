@@ -1,0 +1,15 @@
+from __future__ import annotations
+
+from fastapi import Depends
+
+from tutor_core.providers import Provider
+
+from ..core.config import Settings, get_settings
+from ..core.llm import get_policy, get_provider
+from .service import Tutor
+
+
+def get_tutor(provider: Provider = Depends(get_provider), policy: str = Depends(get_policy),
+              settings: Settings = Depends(get_settings)) -> Tutor:
+    return Tutor(provider=provider, policy=policy, provider_name=settings.tutor_provider,
+                 model=settings.tutor_model)
