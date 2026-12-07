@@ -5,12 +5,17 @@ The AI tutor's behaviour rules and the tests that check them. Build and run this
 ```
 prompts/
   tutor_policy_v0_1.md      system prompt (the tutor's rules), filled in by the backend
+tutor_core/                 the tutor itself, shared by the evals and (later) the API
+  prompts.py                loads the policy and fills it in for one request
+  providers/                one model provider per file: anthropic, openai, mock
+  tutor.py                  tutor_turn(): build prompt, call the model, parse its JSON reply
+  answer_check.py           compares a final answer to the truth (fractions, x = 2 or x = 3,
+                            Tk 59,550.80, 1.8 x 10^10, 8√2, inequalities, expressions)
+  leak.py                   heuristic check that a nudge/hint doesn't give the answer away
 evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
   behaviour_cases_v0.jsonl  13 behaviour tests (answer begging, worksheet dumps, off-topic,
                             explain-my-way, Bangla, mistakes, exam cheating, wellbeing, ...)
-  answer_check.py           compares a final answer to the truth (fractions, x = 2 or x = 3,
-                            Tk 59,550.80, 1.8 x 10^10, 8√2, inequalities, expressions)
   verify_answers.py         recomputes every dataset answer with SymPy
   run_evals.py              runs the prompt against a model and reports passes/failures
   results/                  one JSONL file per run (raw model output included)
@@ -58,7 +63,7 @@ Typical flow for "ask a question":
 3. after a real attempt (or 2 hints) → `solution`, then the `check_question` as practice
 4. "explain it differently" at any point → `explain_my_way`
 
-The `solution` step's `final_answer` can be checked by `answer_check.py` in production too
+The `solution` step's `final_answer` can be checked by `tutor_core/answer_check.py` in production too
 (e.g. re-solve with a second call or SymPy before showing it).
 
 ## Reading results

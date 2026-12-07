@@ -52,6 +52,8 @@ def _strip_units(s: str) -> str:
     out = s
     for pat in UNIT_PATTERNS:
         out = re.sub(pat, " ", out, flags=re.IGNORECASE)
+    # any other trailing words after a value are a unit too: "48 sweets", "12 apples each"
+    out = re.sub(r"(?<=[\d)])\s+(?!pi\b)[a-z]+(?:\s+[a-z]+)*\s*$", "", out.strip(), flags=re.IGNORECASE)
     return out.strip()
 
 

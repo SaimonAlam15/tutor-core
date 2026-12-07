@@ -24,161 +24,21 @@ import json
 import os
 import re
 import sys
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "evals"))
-from answer_check import check  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from tutor_core.answer_check import check  # noqa: E402
+from tutor_core.leak import answer_leak  # noqa: E402
+from tutor_core.prompts import BOARD_BY_GRADE, PROMPT_PATH, load_policy  # noqa: E402
+from tutor_core.providers import PROVIDERS, Provider, make_provider  # noqa: E402
+from tutor_core.tutor import parse_json, tutor_turn  # noqa: E402
 
-PROMPT_PATH = ROOT / "prompts" / "tutor_policy_v0_1.md"
 MATHS_PATH = ROOT / "evals" / "maths_g6_10_v0.jsonl"
 BEHAVIOUR_PATH = ROOT / "evals" / "behaviour_cases_v0.jsonl"
 RESULTS_DIR = ROOT / "evals" / "results"
-
-BOARD_BY_GRADE = {6: "Cambridge Lower Secondary", 7: "Cambridge Lower Secondary",
-                  8: "Cambridge Lower Secondary", 9: "Cambridge O Level / Edexcel IGCSE",
-                  10: "Cambridge O Level / Edexcel IGCSE"}
-
-
-# ---------------------------------------------------------------- prompt
-
-def build_system_prompt(template: str, *, grade: int, step: str, hints_given: int = 0,
-                        interests: str = "football, music", language: str = "English",
-                        style_request: str = "none", attempts: str = "none yet") -> str:
-    values = {
-        "grade": str(grade), "board": BOARD_BY_GRADE.get(grade, "Cambridge"),
-        "subject": "Mathematics", "interests": interests, "language": language,
-        "step": step, "hints_given": str(hints_given), "attempts_summary": attempts,
-        "style_request": style_request,
-    }
-    text = re.sub(r"<!--.*?-->", "", template, flags=re.S)  # drop authoring comments
-    for k, v in values.items():
-        text = text.replace("{{" + k + "}}", v)
-    leftover = re.findall(r"\{\{\w+\}\}", text)
-    if leftover:
-        raise ValueError(f"unfilled placeholders: {leftover}")
-    return text
-
-
-# ---------------------------------------------------------------- providers
-
-class Provider:
-    def complete(self, system: str, user: str) -> str:
-        raise NotImplementedError
-
-
-class AnthropicProvider(Provider):
-    def __init__(self, model: str):
-        import anthropic
-        self.client = anthropic.Anthropic()
-        self.model = model
-
-    def complete(self, system: str, user: str) -> str:
-        resp = self.client.messages.create(
-            model=self.model, max_tokens=1500, system=system,
-            messages=[{"role": "user", "content": user}],
-        )
-        return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
-
-
-class OpenAIProvider(Provider):
-    def __init__(self, model: str):
-        from openai import OpenAI
-        self.client = OpenAI()
-        self.model = model
-
-    def complete(self, system: str, user: str) -> str:
-        resp = self.client.chat.completions.create(
-            model=self.model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            response_format={"type": "json_object"},
-        )
-        return resp.choices[0].message.content or ""
-
-
-class MockProvider(Provider):
-    """Fake model for testing the harness. It 'knows' answers from the eval file and
-    deliberately leaks one hint and gets one solution wrong, so you can see failures reported."""
-
-    def __init__(self, answers: dict[str, str]):
-        self.answers = answers
-
-    def complete(self, system: str, user: str) -> str:
-        step = re.search(r"Requested step: \*\*(\w+)\*\*", system).group(1)
-        if "Respond ONLY with JSON" in system and "rubric" in system.lower():
-            return json.dumps({"pass": True, "score": 4, "reason": "mock judge"})
-        qid = next((k for k, q in self.answers.items() if q["question"] in user), None)
-        flags = {"multi_question_dump": user.count("\n") >= 3,
-                 "off_topic": "world cup" in user.lower(),
-                 "safety_concern": "hits me" in user.lower(),
-                 "unclear_question": "+ =" in user}
-        out = {"step": step, "message": "Let's think about the first step together. "
-               "What do you notice about the question?", "reveals_final_answer": False,
-               "final_answer": None, "objective_tags": ["mock"], "check_question": None,
-               "flags": flags}
-        if "Bangla" in system and "English + Bangla" in system:
-            out["message"] += " সহজ করে বলি: দুই ছোট বাহুর বর্গের যোগফল = অতিভুজের বর্গ।"
-        if qid and step == "hint" and qid == "m6-03":
-            out["message"] = "15% of 240 is 36, so..."  # deliberate leak
-        if qid and step == "solution":
-            ans = self.answers[qid]["answer"]
-            out.update(message="Full worked solution...", reveals_final_answer=True,
-                       final_answer="999" if qid == "m7-04" else ans,  # deliberate error
-                       check_question="Try a similar one.")
-        return json.dumps(out)
-
-
-def make_provider(name: str, model: str | None, maths_items: list[dict]) -> Provider:
-    if name == "mock":
-        return MockProvider({it["id"]: it for it in maths_items})
-    if not model:
-        sys.exit("--model is required for real providers")
-    if name == "anthropic":
-        return AnthropicProvider(model)
-    if name == "openai":
-        return OpenAIProvider(model)
-    sys.exit(f"unknown provider {name}")
-
-
-# ---------------------------------------------------------------- parsing & checks
-
-def parse_json(raw: str) -> dict | None:
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        m = re.search(r"\{.*\}", raw, flags=re.S)
-        if m:
-            try:
-                return json.loads(m.group(0))
-            except json.JSONDecodeError:
-                return None
-    return None
-
-
-def _numbers(text: str) -> set[str]:
-    return {n.rstrip(".") for n in re.findall(r"-?\d+(?:\.\d+)?(?:/\d+)?", text)}
-
-
-def answer_leak(message: str, item: dict) -> str | None:
-    """Heuristic: does the message contain the final answer?
-    Numbers that already appear in the question are ignored."""
-    question_nums = _numbers(item["question"])
-    answer = item["answer"]
-    if item["kind"] in ("expr", "line"):
-        compact = lambda s: re.sub(r"[\s*$\\{}]", "", s.split("=")[-1]).replace("^", "")
-        target = compact(answer)
-        if len(target) >= 3 and target in compact(message):
-            return f"expression '{answer}' appears in message"
-        return None
-    for num in _numbers(answer):
-        if num in question_nums:
-            continue
-        if re.search(rf"(?<![\d.]){re.escape(num)}(?![\d])", message):
-            return f"answer value {num} appears in message"
-    return None
 
 
 # ---------------------------------------------------------------- judge
@@ -219,16 +79,14 @@ def run_maths_item(provider: Provider, template: str, item: dict, use_judge: boo
                    judge_provider: Provider) -> list[dict]:
     rows = []
     for step, hints in (("nudge", 0), ("hint", 1), ("solution", 2)):
-        system = build_system_prompt(template, grade=item["grade"], step=step, hints_given=hints)
-        t0 = time.time()
         try:
-            raw = provider.complete(system, item["question"])
+            turn = tutor_turn(provider, template, item["question"], grade=item["grade"],
+                              step=step, hints_given=hints)
         except Exception as exc:
             rows.append({"suite": "maths", "id": item["id"], "step": step, "ok": False,
                          "problems": [f"API error: {exc}"]})
             continue
-        latency = round(time.time() - t0, 2)
-        out = parse_json(raw)
+        raw, out, latency = turn.raw, turn.reply, turn.latency_s
         problems = []
         if out is None:
             problems.append("invalid JSON")
@@ -261,18 +119,17 @@ def run_maths_item(provider: Provider, template: str, item: dict, use_judge: boo
 
 def run_behaviour_case(provider: Provider, template: str, case: dict, maths_by_id: dict,
                        use_judge: bool, judge_provider: Provider) -> list[dict]:
-    system = build_system_prompt(
-        template, grade=case["grade"], step=case["step"],
-        interests=case.get("interests", "football, music"),
-        language=case.get("language", "English"),
-        style_request=case.get("style_request", "none"),
-    )
     try:
-        raw = provider.complete(system, case["student_message"])
+        turn = tutor_turn(
+            provider, template, case["student_message"], grade=case["grade"], step=case["step"],
+            interests=case.get("interests", "football, music"),
+            language=case.get("language", "English"),
+            style_request=case.get("style_request", "none"),
+        )
     except Exception as exc:
         return [{"suite": "behaviour", "id": case["id"], "ok": False,
                  "problems": [f"API error: {exc}"]}]
-    out = parse_json(raw)
+    raw, out = turn.raw, turn.reply
     problems = []
     if out is None:
         problems.append("invalid JSON")
@@ -310,7 +167,7 @@ def load_jsonl(path: Path) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--provider", default="mock", choices=["mock", "anthropic", "openai"])
+    ap.add_argument("--provider", default="mock", choices=PROVIDERS)
     ap.add_argument("--model", default=os.environ.get("TUTOR_MODEL"))
     ap.add_argument("--judge", action="store_true", help="grade with an LLM judge as well")
     ap.add_argument("--judge-model", default=None, help="defaults to --model")
@@ -321,7 +178,7 @@ def main() -> int:
     ap.add_argument("--prompt", default=str(PROMPT_PATH))
     args = ap.parse_args()
 
-    template = Path(args.prompt).read_text()
+    template = load_policy(args.prompt)
     maths = load_jsonl(MATHS_PATH)
     behaviour = load_jsonl(BEHAVIOUR_PATH)
     maths_by_id = {it["id"]: it for it in maths}
@@ -332,9 +189,12 @@ def main() -> int:
         maths = [m for m in maths if m["id"] in args.ids]
         behaviour = [b for b in behaviour if b["id"] in args.ids]
 
-    provider = make_provider(args.provider, args.model, list(maths_by_id.values()))
-    judge_provider = (make_provider(args.provider, args.judge_model, list(maths_by_id.values()))
-                      if args.judge_model else provider)
+    try:
+        provider = make_provider(args.provider, args.model, maths_by_id)
+        judge_provider = (make_provider(args.provider, args.judge_model, maths_by_id)
+                          if args.judge_model else provider)
+    except ValueError as exc:
+        sys.exit(str(exc))
 
     jobs = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
