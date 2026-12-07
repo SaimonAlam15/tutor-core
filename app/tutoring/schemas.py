@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+Subject = Literal["maths"]  # widen as subjects are added (see tutor_core.prompts.SUBJECTS)
 Step = Literal["nudge", "hint", "solution", "check_feedback", "concept_explain", "explain_my_way"]
 
 
@@ -12,6 +13,7 @@ class TutorTurnRequest(BaseModel):
     student_message: str = Field(min_length=1, max_length=4000)
     grade: int = Field(ge=6, le=10)
     step: Step
+    subject: Subject = "maths"
     hints_given: int = Field(default=0, ge=0)
     attempts: str = "none yet"
     interests: str = "football, music"

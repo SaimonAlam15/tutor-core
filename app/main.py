@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from .routes import tutor
+from .tutoring.router import router as tutoring_router
 
 
 def create_app() -> FastAPI:
@@ -12,7 +12,7 @@ def create_app() -> FastAPI:
     def health() -> dict:
         return {"status": "ok"}
 
-    app.include_router(tutor.router)
+    app.include_router(tutoring_router)
     return app
 
 

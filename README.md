@@ -12,12 +12,11 @@ tutor_core/                 the tutor itself, shared by the evals and the API
   answer_check.py           compares a final answer to the truth (fractions, x = 2 or x = 3,
                             Tk 59,550.80, 1.8 x 10^10, 8√2, inequalities, expressions)
   leak.py                   heuristic check that a nudge/hint doesn't give the answer away
-api/                        FastAPI app (uvicorn api.main:app)
-  main.py                   app factory, /health
-  routes/tutor.py           POST /tutor/turn
-  schemas.py                request/response models (the reply mirrors the policy's JSON)
-  settings.py               config from env vars / .env
-tests/                      pytest: API (on fake providers) and answer-check unit tests
+app/                        FastAPI app (uvicorn app.main:app), one folder per domain module
+  main.py                   app factory, /health, includes each module's router
+  core/                     shared infrastructure only: config.py (env / .env), llm.py (provider)
+  tutoring/                 router.py (HTTP: POST /tutor/turn), schemas.py, service.py (logic)
+tests/                      pytest, mirrors the layout: tests/tutoring/, tests/tutor_core/
 evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
   behaviour_cases_v0.jsonl  13 behaviour tests (answer begging, worksheet dumps, off-topic,
@@ -65,21 +64,26 @@ TUTOR_PROVIDER=openai                   # mock (default), anthropic or openai
 TUTOR_MODEL=gpt-6.1-terra
 OPENAI_API_KEY=...                      # or ANTHROPIC_API_KEY
 
-uvicorn api.main:app --reload           # docs at http://localhost:8000/docs
+uvicorn app.main:app --reload           # docs at http://localhost:8000/docs
 pytest
 ```
 
 `POST /tutor/turn` runs one step of the hint ladder:
 
 ```json
-{"student_message": "Work out 2/3 + 3/4", "grade": 6, "step": "hint", "hints_given": 1,
- "attempts": "none yet", "language": "English", "interests": "football, music",
+{"student_message": "Work out 2/3 + 3/4", "grade": 6, "step": "hint", "subject": "maths",
+ "hints_given": 1, "attempts": "none yet", "language": "English", "interests": "football, music",
  "style_request": "none"}
 ```
 
 It returns `{"reply": {...the policy's JSON...}, "meta": {"provider", "model", "latency_s"}}`.
 The requested `step` always wins over the step the model writes, and `final_answer` is
 cleared on every step except `solution`. A model error or invalid model output gives a 502.
+
+Adding a module (e.g. `sessions/`, `students/`): give it its own `router.py`, `schemas.py` and
+`service.py` and include its router in `main.py`. Keep routers thin (HTTP only), put logic in
+the service, and have modules call each other's services rather than each other's tables.
+`core/` is for infrastructure only.
 
 ## Key design decision: the backend controls the hint ladder
 

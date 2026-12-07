@@ -1,4 +1,4 @@
-"""Shared objects for the routes, created once per process. Tests override these."""
+"""Model provider and tutor policy, created once per process. Tests override these."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -6,7 +6,7 @@ from functools import lru_cache
 from tutor_core.prompts import load_policy
 from tutor_core.providers import Provider, make_provider
 
-from .settings import get_settings
+from .config import get_settings
 
 
 @lru_cache
