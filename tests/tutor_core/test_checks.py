@@ -15,3 +15,10 @@ def test_trailing_words_are_units():
 def test_unit_exponent_is_not_an_answer_value():
     assert answer_leak("Try splitting 12 into 10 + 2.", RECTANGLE) is None
     assert answer_leak("So the area is 90.", RECTANGLE)
+
+
+def test_positive_answer_is_not_matched_inside_a_negative_number():
+    item = {"question": "Solve x^2 + x - 12 = 0", "answer": "x = 3 or x = -4", "kind": "solutions"}
+    assert answer_leak("Check your guess: (-3)^2 + (-3) - 12 = -6.", item) is None
+    assert answer_leak("So x = 3 works.", item)
+    assert answer_leak("Try x = -4.", item)

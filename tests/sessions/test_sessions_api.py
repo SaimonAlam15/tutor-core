@@ -136,3 +136,28 @@ def test_bad_requests(client_for):
     assert act(client, str(uuid.uuid4()), "hint").status_code == 404
     assert client.get(f"/sessions/{uuid.uuid4()}").status_code == 404
     assert client.post("/sessions", json={**START, "grade": 12}).status_code == 422
+
+
+def test_auto_hint_sees_the_attempt_and_feedback_it_follows(client_for):
+    p = ScriptedProvider(verdicts=["incorrect", "incorrect"])
+    client = client_for(p)
+    sid = start(client)["id"]
+    act(client, sid, "answer", "36")
+    act(client, sid, "answer", "12")
+    system, user = p.calls[-1]  # the automatic hint after the 2nd wrong answer
+    assert "Requested step: **hint**" in system
+    assert user.startswith("Question: Rafi and Nila share 84 sweets")
+    assert "Tutor (nudge): nudge reply" in user
+    assert "Student answered: 36" in user
+    assert "Student answered: 12\nTutor (check_feedback): check_feedback reply" in user
+    assert user.endswith("starting from the part of my working that was correct, not from the beginning.")
+
+
+def test_history_is_capped(client_for):
+    from app.sessions.service import HISTORY_TURNS
+    p = ScriptedProvider()
+    client = client_for(p)
+    sid = start(client)["id"]
+    for _ in range(HISTORY_TURNS + 2):
+        act(client, sid, "hint")
+    assert "Tutor (nudge)" not in p.calls[-1][1]  # the opening nudge has scrolled out

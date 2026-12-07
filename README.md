@@ -27,7 +27,13 @@ evals/
   behaviour_cases_v0.jsonl  13 behaviour tests (answer begging, worksheet dumps, off-topic,
                             explain-my-way, Bangla, mistakes, exam cheating, wellbeing, ...)
   verify_answers.py         recomputes every dataset answer with SymPy
+  leak_traps_v0.jsonl       8 questions where the natural hint writes the answer (HCF, LCM,
+                            factor pairs, ...); run with --maths evals/leak_traps_v0.jsonl
+  session_scripts_v0.jsonl  8 scripted student sessions (idk, wrong answers, hints, explain,
+                            locked solution, right answer) for run_session_evals.py
   run_evals.py              runs the prompt against a model and reports passes/failures
+  run_session_evals.py      replays the scripted sessions through the sessions API: no
+                            answer before it's earned, ladder steps as expected, solutions right
   results/                  one JSONL file per run (raw model output included)
 ```
 
@@ -54,9 +60,14 @@ python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5
 python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --judge   # + rubric grading
 python evals/run_evals.py --provider anthropic --model claude-haiku-5-5 --only maths --grades 9 10
 python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --ids b04 b05 b06
+
+# 4. Leak traps and whole sessions (sessions need the Postgres from docker-compose.yml)
+python evals/run_evals.py --provider openai --model <model> --maths evals/leak_traps_v0.jsonl --only maths
+python evals/run_session_evals.py --provider mock      # expect exactly 1 failure: s05's planted leak
+python evals/run_session_evals.py --provider openai --model <model> --judge --judge-model <other>
 ```
 
-Run 3 on every prompt change and every model change. Compare cheap vs strong models: the plan is a
+Run 3 and 4 on every prompt change and every model change. Compare cheap vs strong models: the plan is a
 cheaper model for nudges and hints, a stronger one for full solutions, and these numbers decide that.
 
 ## API

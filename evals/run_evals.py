@@ -176,10 +176,12 @@ def main() -> int:
     ap.add_argument("--ids", nargs="*", default=None, help="run only these item/case ids")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--prompt", default=str(PROMPT_PATH))
+    ap.add_argument("--maths", default=str(MATHS_PATH),
+                    help="maths item file, e.g. evals/leak_traps_v0.jsonl")
     args = ap.parse_args()
 
     template = load_policy(args.prompt)
-    maths = load_jsonl(MATHS_PATH)
+    maths = load_jsonl(Path(args.maths))
     behaviour = load_jsonl(BEHAVIOUR_PATH)
     maths_by_id = {it["id"]: it for it in maths}
     if args.grades:
