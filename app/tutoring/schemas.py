@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 
 Subject = Literal["maths"]  # widen as subjects are added (see tutor_core.prompts.SUBJECTS)
 Step = Literal["nudge", "hint", "solution", "check_feedback", "concept_explain", "explain_my_way"]
+Language = Literal["English", "English + Bangla"]
+Verdict = Literal["correct", "incorrect", "not_an_attempt"]
 
 
 class TutorTurnRequest(BaseModel):
@@ -17,7 +19,7 @@ class TutorTurnRequest(BaseModel):
     hints_given: int = Field(default=0, ge=0)
     attempts: str = "none yet"
     interests: str = "football, music"
-    language: Literal["English", "English + Bangla"] = "English"
+    language: Language = "English"
     style_request: str = "none"
 
 
@@ -35,6 +37,7 @@ class TutorReply(BaseModel):
     final_answer: str | None = None
     objective_tags: list[str] = []
     check_question: str | None = None
+    answer_verdict: Verdict | None = None  # check_feedback only
     flags: Flags = Flags()
 
 

@@ -1,0 +1,138 @@
+import uuid
+
+from tests.fakes import FixedProvider, ScriptedProvider
+
+START = {"question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does "
+                     "Nila get?", "grade": 6}
+
+
+def start(client):
+    r = client.post("/sessions", json=START)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def act(client, sid, type_, text=None):
+    return client.post(f"/sessions/{sid}/actions", json={"type": type_, "text": text})
+
+
+def steps(resp):
+    return [t["step"] for t in resp.json()["turns"]]
+
+
+def test_start_gives_a_nudge_and_is_saved(client_for):
+    client = client_for()
+    s = start(client)
+    assert s["status"] == "open"
+    assert [t["step"] for t in s["turns"]] == ["nudge"]
+    assert s["attempts_left"] == 3 and s["can_request_solution"] is False
+    again = client.get(f"/sessions/{s['id']}").json()
+    assert again["turns"][0]["reply"]["message"] == "nudge reply"
+
+
+def test_three_wrong_answers_escalate_to_the_solution(client_for):
+    p = ScriptedProvider(verdicts=["incorrect", "incorrect", "incorrect"])
+    client = client_for(p)
+    sid = start(client)["id"]
+
+    r1 = act(client, sid, "answer", "36")
+    assert steps(r1) == ["check_feedback"]
+    assert r1.json()["session"]["attempts_left"] == 2
+
+    r2 = act(client, sid, "answer", "42")
+    assert steps(r2) == ["check_feedback", "hint"]
+    assert r2.json()["session"]["can_request_solution"] is True
+
+    r3 = act(client, sid, "answer", "50")
+    assert steps(r3) == ["check_feedback", "solution"]
+    assert r3.json()["turns"][1]["reply"]["final_answer"] == "48"
+    assert r3.json()["session"]["status"] == "solution_shown"
+
+    # the model is told about earlier attempts
+    system, user = p.calls[-2]
+    assert "attempt 1: '36' (incorrect); attempt 2: '42' (incorrect)" in system
+    assert "My answer: 50" in user
+
+
+def test_correct_answer_solves_the_question(client_for):
+    client = client_for(ScriptedProvider(verdicts=["correct"]))
+    sid = start(client)["id"]
+    r = act(client, sid, "answer", "48")
+    assert r.json()["session"]["status"] == "solved"
+    assert act(client, sid, "hint").status_code == 409
+
+
+def test_not_an_attempt_does_not_use_up_a_try(client_for):
+    client = client_for(ScriptedProvider(verdicts=["not_an_attempt"]))
+    sid = start(client)["id"]
+    r = act(client, sid, "answer", "idk")
+    assert r.json()["session"]["attempts_used"] == 0
+    assert r.json()["session"]["status"] == "open"
+
+
+def test_solution_is_locked_until_the_student_has_tried(client_for):
+    client = client_for(ScriptedProvider(verdicts=["incorrect"]))
+    sid = start(client)["id"]
+    assert act(client, sid, "solution").status_code == 409
+    act(client, sid, "hint")
+    act(client, sid, "hint")
+    assert act(client, sid, "solution").status_code == 409  # hints alone aren't enough
+    act(client, sid, "answer", "36")
+    r = act(client, sid, "solution")
+    assert r.status_code == 200 and steps(r) == ["solution"]
+    assert r.json()["session"]["status"] == "solution_shown"
+
+
+def test_ladder_thresholds_come_from_settings(client_for):
+    client = client_for(ScriptedProvider(verdicts=["incorrect"]), max_attempts=1)
+    sid = start(client)["id"]
+    assert steps(act(client, sid, "answer", "36")) == ["check_feedback", "solution"]
+
+
+def test_explain_uses_the_last_tutor_message_and_works_after_the_end(client_for):
+    p = ScriptedProvider(verdicts=["correct"])
+    client = client_for(p)
+    sid = start(client)["id"]
+    act(client, sid, "answer", "48")
+    r = act(client, sid, "explain", "football")
+    assert steps(r) == ["explain_my_way"]
+    system, user = p.calls[-1]
+    assert "Your last explanation:\ncheck_feedback reply" in user
+    assert "Explanation style requested (only for `explain_my_way`): football" in system
+
+
+def test_hint_count_is_passed_to_the_model(client_for):
+    p = ScriptedProvider()
+    client = client_for(p)
+    sid = start(client)["id"]
+    act(client, sid, "hint")
+    r = act(client, sid, "hint")
+    assert r.json()["session"]["hints_given"] == 2
+    assert "Hints already given for this question: 1" in p.calls[-1][0]
+
+
+def test_failed_model_call_saves_nothing(client_for):
+    client = client_for(ScriptedProvider())
+    sid = start(client)["id"]
+    broken = client_for(FixedProvider(error=RuntimeError("timeout")))
+    assert act(broken, sid, "hint").status_code == 502
+    s = client.get(f"/sessions/{sid}").json()
+    assert s["hints_given"] == 0 and len(s["turns"]) == 1
+
+
+def test_missing_verdict_is_a_502_and_saves_nothing(client_for):
+    client = client_for(ScriptedProvider(verdicts=[None]))
+    sid = start(client)["id"]
+    assert act(client, sid, "answer", "36").status_code == 502
+    assert client.get(f"/sessions/{sid}").json()["attempts_used"] == 0
+
+
+def test_bad_requests(client_for):
+    client = client_for()
+    sid = start(client)["id"]
+    assert act(client, sid, "answer").status_code == 422      # answer needs text
+    assert act(client, sid, "explain", " ").status_code == 422
+    assert act(client, sid, "cheat").status_code == 422
+    assert act(client, str(uuid.uuid4()), "hint").status_code == 404
+    assert client.get(f"/sessions/{uuid.uuid4()}").status_code == 404
+    assert client.post("/sessions", json={**START, "grade": 12}).status_code == 422

@@ -4,10 +4,7 @@ import pytest
 
 from app.tutoring.schemas import TutorTurnRequest
 from app.tutoring.service import TutorError, run_turn
-from tests.fakes import FixedProvider, reply
-from tutor_core.prompts import load_policy
-
-POLICY = load_policy()
+from tests.fakes import FixedProvider, make_tutor, reply
 
 
 def req(**overrides) -> TutorTurnRequest:
@@ -17,7 +14,7 @@ def req(**overrides) -> TutorTurnRequest:
 
 def test_request_fills_the_system_prompt():
     p = FixedProvider(reply())
-    run_turn(p, POLICY, req(step="hint", hints_given=1, language="English + Bangla"))
+    run_turn(make_tutor(p), req(step="hint", hints_given=1, language="English + Bangla"))
     system, user = p.calls[0]
     assert user == "Work out 2/3 + 3/4"
     assert "Requested step: **hint**" in system
@@ -28,7 +25,7 @@ def test_request_fills_the_system_prompt():
 
 def test_answer_is_stripped_outside_the_solution_step():
     p = FixedProvider(reply(reveals_final_answer=True, final_answer="17/12"))
-    result = run_turn(p, POLICY, req(step="hint"))
+    result = run_turn(make_tutor(p), req(step="hint"))
     assert result.reply.final_answer is None
     assert result.reply.reveals_final_answer is False
 
@@ -36,13 +33,19 @@ def test_answer_is_stripped_outside_the_solution_step():
 def test_solution_step_keeps_the_answer():
     p = FixedProvider(reply(step="solution", reveals_final_answer=True, final_answer="17/12",
                             check_question="Work out 1/2 + 2/5"))
-    result = run_turn(p, POLICY, req(step="solution"))
+    result = run_turn(make_tutor(p), req(step="solution"))
     assert result.reply.final_answer == "17/12"
     assert result.reply.check_question == "Work out 1/2 + 2/5"
 
 
+def test_verdict_is_kept_only_on_check_feedback():
+    p = FixedProvider(reply(answer_verdict="correct"))
+    assert run_turn(make_tutor(p), req(step="check_feedback")).reply.answer_verdict == "correct"
+    assert run_turn(make_tutor(p), req(step="hint")).reply.answer_verdict is None
+
+
 def test_requested_step_wins_over_model_step():
-    result = run_turn(FixedProvider(reply(step="solution")), POLICY, req())
+    result = run_turn(make_tutor(FixedProvider(reply(step="solution"))), req())
     assert result.reply.step == "nudge"
 
 
@@ -53,5 +56,5 @@ def test_requested_step_wins_over_model_step():
 ])
 def test_bad_model_output_raises_tutor_error(provider):
     with pytest.raises(TutorError) as exc:
-        run_turn(provider, POLICY, req())
+        run_turn(make_tutor(provider), req())
     assert "rate limited" not in str(exc.value)

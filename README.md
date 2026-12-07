@@ -15,8 +15,13 @@ tutor_core/                 the tutor itself, shared by the evals and the API
 app/                        FastAPI app (uvicorn app.main:app), one folder per domain module
   main.py                   app factory, /health, includes each module's router
   core/                     shared infrastructure only: config.py (env / .env), llm.py (provider)
+  core/db.py                SQLAlchemy engine/session and the shared Base for models
   tutoring/                 router.py (HTTP: POST /tutor/turn), schemas.py, service.py (logic)
-tests/                      pytest, mirrors the layout: tests/tutoring/, tests/tutor_core/
+  sessions/                 question sessions: models.py (tables), ladder.py (attempt/hint
+                            rules), service.py, router.py (/sessions)
+migrations/                 Alembic migrations (alembic upgrade head)
+docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db)
+tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
 evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
   behaviour_cases_v0.jsonl  13 behaviour tests (answer begging, worksheet dumps, off-topic,
@@ -64,9 +69,15 @@ TUTOR_PROVIDER=openai                   # mock (default), anthropic or openai
 TUTOR_MODEL=gpt-6.1-terra
 OPENAI_API_KEY=...                      # or ANTHROPIC_API_KEY
 
+docker compose up -d                    # Postgres 17 on localhost:5434
+alembic upgrade head                    # create/upgrade the tables
 uvicorn app.main:app --reload           # docs at http://localhost:8000/docs
-pytest
+pytest                                  # session tests use the tutor_core_test database
 ```
+
+`DATABASE_URL` defaults to the local Docker database; set it (in `.env` or the environment) for
+any other Postgres. After changing a model: `alembic revision --autogenerate -m "..."`, read the
+generated file, then `alembic upgrade head`.
 
 `POST /tutor/turn` runs one step of the hint ladder:
 
@@ -80,10 +91,34 @@ It returns `{"reply": {...the policy's JSON...}, "meta": {"provider", "model", "
 The requested `step` always wins over the step the model writes, and `final_answer` is
 cleared on every step except `solution`. A model error or invalid model output gives a 502.
 
-Adding a module (e.g. `sessions/`, `students/`): give it its own `router.py`, `schemas.py` and
-`service.py` and include its router in `main.py`. Keep routers thin (HTTP only), put logic in
-the service, and have modules call each other's services rather than each other's tables.
-`core/` is for infrastructure only.
+### Question sessions
+
+The server-side version of the hint ladder. The client sends what the student did; the server
+keeps the question, attempts, hints and every reply, and chooses the tutor step.
+
+```
+POST /sessions                    {"question": "...", "grade": 6}        -> nudge
+POST /sessions/{id}/actions       {"type": "hint"}                       -> hint
+                                  {"type": "answer", "text": "36"}       -> check_feedback (+ follow-up)
+                                  {"type": "solution"}                   -> solution (if unlocked)
+                                  {"type": "explain", "text": "football"} -> explain_my_way
+GET  /sessions/{id}               state + every turn
+```
+
+Rules (thresholds are settings: `MAX_ATTEMPTS`, `SOLUTION_AFTER_ATTEMPTS`, `SOLUTION_AFTER_HINTS`):
+- 1st wrong answer: feedback on the specific mistake. 2nd: feedback + a hint. 3rd: feedback +
+  the worked solution.
+- "Show solution" unlocks after 2 attempts, or 1 attempt + 2 hints; before that it's a 409.
+- Blank / "idk" / random-guess answers (`answer_verdict: not_an_attempt`) don't use up a try.
+- A correct answer ends the question (`solved`); after `solved` or `solution_shown` only
+  `explain` is allowed.
+- If a model call fails, nothing is saved (502) and the student can retry.
+
+Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
+and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),
+import it in `migrations/env.py`, and generate a migration. Keep routers thin (HTTP only), put
+logic in the service, and have modules call each other's services rather than each other's
+tables. `core/` is for infrastructure only.
 
 ## Key design decision: the backend controls the hint ladder
 
