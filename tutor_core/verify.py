@@ -127,6 +127,10 @@ def _compare_in_worker(final_answer: str, kind: str, compute: str) -> tuple[bool
         value = value[0]
     if kind in ("expr", "line") and isinstance(value, list) and len(value) == 1:
         value = value[0]
+    if kind in ("expr", "line") and isinstance(value, sympy.Equality):  # Eq(y, 2*x - 1)
+        y = sympy.Symbol("y")
+        value = (sympy.solve(value, y)[0] if y in value.free_symbols
+                 else value.rhs if value.lhs.is_Symbol else value.lhs - value.rhs)
     whole = getattr(value, "is_Integer", False)
     result = check(final_answer, value, kind, _tolerance(final_answer, not whole))
     return result.ok, result.detail, str(value)

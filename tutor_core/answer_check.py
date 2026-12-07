@@ -41,6 +41,7 @@ class CheckResult:
 def _clean(text: str) -> str:
     s = str(text).strip()
     s = s.replace("−", "-").replace("×", "*").replace("÷", "/").replace("√", "sqrt")
+    s = s.replace("²", "^2").replace("³", "^3")  # x² + 2x -> x^2 + 2x
     # standard form: 1.8 x 10^10 -> 1.8*10**10
     s = re.sub(r"(\d)\s*[xX*]\s*10\s*\^\s*\(?\s*(-?\d+)\s*\)?", r"\1*10**\2", s)
     s = re.sub(r"sqrt\s*(\d+)", r"sqrt(\1)", s)  # √2 -> sqrt(2)

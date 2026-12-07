@@ -92,3 +92,19 @@ def test_second_solve_is_only_used_when_sympy_cannot_check():
     assert (v.status, v.method, solver.calls) == ("verified", "second_solve", 1)
     v = verify_solution("50", None, "q", Solver("48"))
     assert (v.status, v.method) == ("mismatch", "second_solve")
+
+
+def test_line_checkable_may_be_an_equation():
+    chk = {"kind": "line", "compute": "Eq(y, expand(Rational(11 - 3, 6 - 2)*(x - 2) + 3))"}
+    assert verify_with_sympy("y = 2x - 1", chk).status == "verified"
+    assert verify_with_sympy("y = 2x + 1", chk).status == "mismatch"
+
+
+def test_superscript_powers_are_understood():
+    assert compare_answers("x^2 + 2x - 15", "x² + 2x - 15", "expr").status == "verified"
+
+
+def test_corrupt_changes_a_meaningful_number():
+    assert corrupt("1.8 x 10^10") == "2.8 x 10^10"
+    assert corrupt("40.2 cm^2") == "41.2 cm^2"
+    assert corrupt("x^2 + 2x - 15") == "x^2 + 2x - 16"

@@ -43,11 +43,11 @@ RESULTS_DIR = ROOT / "evals" / "results"
 
 
 def corrupt(answer: str | None) -> str | None:
-    """Add 1 to the last number that isn't a unit power: 48 -> 49, x < 8 -> x < 9,
-    40.2 cm^2 -> 41.2 cm^2. None if there is no number to change."""
+    """Add 1 to the last number that isn't part of a power: 48 -> 49, x < 8 -> x < 9,
+    40.2 cm^2 -> 41.2 cm^2, 1.8 x 10^10 -> 2.8 x 10^10. None if there is no number to change."""
     if not answer:
         return None
-    found = list(re.finditer(r"(?<![\d.^])\d+(?:\.\d+)?", answer))
+    found = list(re.finditer(r"(?<![\d.^])\d+(?:\.\d+)?(?![\d.]*\s*\^)", answer))
     if not found:
         return None
     m = found[-1]
