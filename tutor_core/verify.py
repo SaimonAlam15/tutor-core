@@ -121,10 +121,26 @@ def _compare_in_worker(final_answer: str, kind: str, compute: str) -> tuple[bool
     value = eval(compile(compute, "<compute>", "eval"), {"__builtins__": {}}, _namespace())
     if not isinstance(value, (list, tuple, dict)):
         value = sympy.sympify(value)  # plain Python ints/floats -> SymPy numbers
+    # The declared kind and the computed value's shape don't always agree (e.g. "x = 5" as
+    # "assignment" with compute 25/5): go by the shape for the equation-like kinds.
+    if kind in ("solutions", "assignment", "number"):
+        if isinstance(value, list) and value and isinstance(value[0], dict):
+            value = value[0]
+        if isinstance(value, dict):
+            kind = "assignment" if len(value) > 1 else "solutions"
+            value = list(value.values()) if kind == "solutions" else value
+        elif isinstance(value, (list, tuple)):
+            kind = "solutions"
+        elif kind != "number" and re.fullmatch(r"\s*[a-z]\s*=[^=,]*", final_answer):
+            kind, value = "solutions", [value]  # one unknown: "x = 5" vs 5
+    if kind == "inequality" and getattr(value, "is_number", False):
+        # only the boundary was computed ("x < 8" vs 8): check that the boundary matches
+        bound = re.search(r"[<>]=?\s*(.+)$", final_answer)
+        result = check(bound.group(1) if bound else final_answer, value, "number",
+                       _tolerance(final_answer, False))
+        return result.ok, f"boundary {result.detail}", str(value)
     if kind == "solutions" and isinstance(value, (list, tuple)):
         value = [sympy.nsimplify(v) if getattr(v, "is_Rational", False) else v for v in value]
-    if kind == "assignment" and isinstance(value, list) and value and isinstance(value[0], dict):
-        value = value[0]
     if kind in ("expr", "line") and isinstance(value, list) and len(value) == 1:
         value = value[0]
     if kind in ("expr", "line") and isinstance(value, sympy.Equality):  # Eq(y, 2*x - 1)

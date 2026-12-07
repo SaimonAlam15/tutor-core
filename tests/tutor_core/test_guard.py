@@ -50,3 +50,17 @@ def test_answer_numbers_that_are_in_the_question_leak_only_as_results():
     mq = "Find the mean of 12, 15, 9, 20 and 14."
     assert find_leak("Add them up and divide by 5: the mean is 14.", mean, mq)
     assert find_leak("Add 12, 15, 9, 20 and 14, then divide by how many there are.", mean, mq) is None
+
+
+def test_same_answer_in_another_form_is_a_leak():
+    q = "Work out 2/3 + 3/4. Give your answer as a mixed number."
+    key = AnswerKey("1 5/12", "number", "verified")
+    assert find_leak("Adding gives 17/12.", key, q)
+    assert find_leak("That's 1 5/12.", AnswerKey("17/12", "number", "verified"), q)
+    assert find_leak("Find a common denominator first.", key, q) is None
+    assert find_leak("The angle is 135 degrees.", AnswerKey("135°", "number", "verified"),
+                     "Find the size of one interior angle of a regular octagon.")
+    assert find_leak("It grows to Tk 59550.80.", AnswerKey("Tk 59,550.80", "number", "verified"),
+                     "Tk 50000 is invested at 6% per year compound interest.")
+    assert find_leak("So you get x² + 2x - 15.", AnswerKey("x^2 + 2x - 15", "expr", "verified"),
+                     "Expand and simplify (x + 5)(x - 3)")

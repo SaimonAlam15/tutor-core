@@ -22,7 +22,10 @@ ANSWER_KEY_SYSTEM = (
     "numbers, whose value is the exact answer>\"}. For compute use only numbers, + - * / **, "
     "brackets, the variables x y z n a b c t r k m p q, and Rational sqrt pi Abs gcd lcm "
     "factorial sin cos tan rad Eq solve reduce_inequalities expand factor simplify diff; "
-    "no text and no '=' (use Eq). Angles in degrees go through rad(...).")
+    "no text and no '=' (use Eq). Angles in degrees go through rad(...). compute must give the "
+    "whole answer in the shape of its kind: a number for number; solve(Eq(...), x) for "
+    "solutions (also for a single x = ...); solve([Eq(...), Eq(...)], [x, y]) for assignment; "
+    "reduce_inequalities(..., x) for inequality; an expression for expr and line.")
 
 
 @dataclass

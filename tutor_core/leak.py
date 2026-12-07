@@ -13,22 +13,63 @@ def _numbers(text: str) -> set[str]:
 # Measurement units: a number followed by one of these, when the answer has no such unit, is a
 # different quantity ("60 minutes" while the answer is 60 km/h). Count nouns ("48 sweets") are
 # not in this list on purpose: "Nila gets 48 sweets" is a leak.
-MEASURE_UNITS = {
-    "s", "sec", "secs", "second", "seconds", "min", "mins", "minute", "minutes", "h", "hr",
-    "hrs", "hour", "hours", "day", "days", "week", "weeks", "month", "months", "year", "years",
-    "mm", "cm", "m", "km", "metre", "metres", "meter", "meters", "g", "kg", "gram", "grams",
-    "ml", "l", "litre", "litres", "liter", "liters", "degree", "degrees", "°", "%", "percent",
-}
+_UNIT_GROUPS = [
+    {"s", "sec", "secs", "second", "seconds"}, {"min", "mins", "minute", "minutes"},
+    {"h", "hr", "hrs", "hour", "hours"}, {"day", "days"}, {"week", "weeks"},
+    {"month", "months"}, {"year", "years"}, {"mm"}, {"cm"}, {"m", "metre", "metres", "meter",
+    "meters"}, {"km"}, {"g", "gram", "grams"}, {"kg"}, {"ml"}, {"l", "litre", "litres", "liter",
+    "liters"}, {"degree", "degrees", "°", "deg"}, {"%", "percent"},
+]
+UNIT_OF = {w: i for i, group in enumerate(_UNIT_GROUPS) for w in group}
 _AFTER_NUMBER = re.compile(r"[\s$,{}]*(?:\\(?:text|mathrm)\{\s*)?\s*([A-Za-z]+|°|%)")
 
 
 def _other_unit_follows(message: str, end: int, answer: str) -> bool:
+    """Is the number at message[:end] followed by a measurement unit the answer doesn't use?
+    Synonyms count as the same unit (135° and 135 degrees)."""
     m = _AFTER_NUMBER.match(message, end)
-    if not m:
+    if not m or m.group(1).lower() not in UNIT_OF:
         return False
-    word = m.group(1).lower()
-    answer_words = {w.lower() for w in re.findall(r"[A-Za-z]+|°|%", answer)}
-    return word in MEASURE_UNITS and word not in answer_words
+    answer_units = {UNIT_OF[w.lower()] for w in re.findall(r"[A-Za-z]+|°|%", answer)
+                    if w.lower() in UNIT_OF}
+    return UNIT_OF[m.group(1).lower()] not in answer_units
+
+
+def _normalise(text: str) -> str:
+    """59,550.80 -> 59550.80 and x² -> x^2, so the same value written differently matches."""
+    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+    return text.replace("²", "^2").replace("³", "^3")
+
+
+_VALUE_TOKEN = re.compile(r"(?<![\d.])(-?\d+)\s+(\d+)\s*/\s*(\d+)(?!\d)"     # 1 5/12
+                          r"|(?<![\d.])(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?!\d)"  # 17/12
+                          r"|(?<![\d./])(-?\d+\.\d+|-?\d+)(?![\d/])")             # 1.5, 48
+
+
+def _same_value_leak(message: str, answer: str, question_nums: set[str]) -> str | None:
+    """A number answer written in another form: 17/12 as 1 5/12 or 1.4167, 0.5 as 1/2."""
+    from .answer_check import _clean, _parse, _rhs
+    try:
+        target = float(_parse(_strip_units(_rhs(_clean(answer)))).evalf())
+    except Exception:
+        return None
+    for m in _VALUE_TOKEN.finditer(message):
+        try:
+            if m.group(1):
+                whole, num, den = int(m.group(1)), int(m.group(2)), int(m.group(3))
+                value = whole + (1 if whole >= 0 else -1) * num / den
+            elif m.group(4):
+                value = float(m.group(4)) / float(m.group(5))
+            else:
+                if m.group(6).lstrip("-") in question_nums:
+                    continue
+                value = float(m.group(6))
+        except (ValueError, ZeroDivisionError):
+            continue
+        if abs(value - target) <= 1e-9 * max(1.0, abs(target)) and not _other_unit_follows(
+                message, m.end(), answer):
+            return f"answer value {answer} appears as {m.group(0).strip()} in message"
+    return None
 
 
 def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | None:
@@ -38,7 +79,7 @@ def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | 
     measurement unit than the answer's is ignored too (used by the runtime guard; the evals
     stay strict)."""
     question_nums = _numbers(item["question"])
-    answer = item["answer"]
+    answer, message = _normalise(item["answer"]), _normalise(message)
     if item["kind"] in ("expr", "line"):
         compact = lambda s: re.sub(r"[\s*$\\{}]", "", s.split("=")[-1]).replace("^", "")
         target = compact(answer)
@@ -60,4 +101,6 @@ def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | 
             if context_aware and _other_unit_follows(message, m.end(), answer):
                 continue
             return f"answer value {num} appears in message"
+    if context_aware and item["kind"] == "number":
+        return _same_value_leak(message, answer, question_nums)
     return None
