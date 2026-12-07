@@ -25,6 +25,8 @@ def answer_leak(message: str, item: dict) -> str | None:
     for num in _numbers(_strip_units(answer)):
         if num in question_nums:
             continue
-        if re.search(rf"(?<![\d.]){re.escape(num)}(?![\d])", message):
+        # a positive value doesn't match inside a negative one: 3 is not leaked by "-3"
+        sign = "" if num.startswith("-") else r"(?<![-−])"
+        if re.search(rf"(?<![\d.]){sign}{re.escape(num)}(?![\d])", message):
             return f"answer value {num} appears in message"
     return None

@@ -80,7 +80,7 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
             # latest attempt instead of starting the method again
             if follow == "hint":
                 new.append(_run(qs, tutor, action="hint", student_input=None, step="hint",
-                                message=_with_history(qs, "Please give me the next hint.")))
+                                message=_with_history(qs, AFTER_WRONG_ANSWER)))
                 qs.hints_given += 1
             elif follow == "solution":
                 new.append(_run(qs, tutor, action="solution", student_input=None, step="solution",
@@ -111,6 +111,8 @@ def _run(qs: QuestionSession, tutor: Tutor, *, action: str, student_input: str |
     return turn
 
 
+AFTER_WRONG_ANSWER = ("That answer wasn't right. Please give me the next hint, starting from "
+                      "the part of my working that was correct, not from the beginning.")
 HISTORY_TURNS = 8        # most recent turns sent back to the model
 HISTORY_CHARS = 600      # per tutor message
 

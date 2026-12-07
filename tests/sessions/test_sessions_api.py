@@ -150,7 +150,7 @@ def test_auto_hint_sees_the_attempt_and_feedback_it_follows(client_for):
     assert "Tutor (nudge): nudge reply" in user
     assert "Student answered: 36" in user
     assert "Student answered: 12\nTutor (check_feedback): check_feedback reply" in user
-    assert user.endswith("Please give me the next hint.")
+    assert user.endswith("starting from the part of my working that was correct, not from the beginning.")
 
 
 def test_history_is_capped(client_for):
