@@ -1,0 +1,25 @@
+"""Model providers. Each one turns (system prompt, user message) into raw model text."""
+from __future__ import annotations
+
+from .base import Provider
+from .mock import MockProvider
+
+PROVIDERS = ("mock", "anthropic", "openai")
+
+
+def make_provider(name: str, model: str | None, answers: dict[str, dict] | None = None) -> Provider:
+    """answers (id -> maths item) is only used by the mock provider."""
+    if name == "mock":
+        return MockProvider(answers or {})
+    if not model:
+        raise ValueError("a model name is required for real providers")
+    if name == "anthropic":
+        from .anthropic_provider import AnthropicProvider
+        return AnthropicProvider(model)
+    if name == "openai":
+        from .openai_provider import OpenAIProvider
+        return OpenAIProvider(model)
+    raise ValueError(f"unknown provider {name}")
+
+
+__all__ = ["PROVIDERS", "MockProvider", "Provider", "make_provider"]

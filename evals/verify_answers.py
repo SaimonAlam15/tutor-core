@@ -10,8 +10,8 @@ from pathlib import Path
 import sympy
 from sympy import *  # noqa: F401,F403  (verify snippets use SymPy names directly)
 
-sys.path.insert(0, str(Path(__file__).parent))
-from answer_check import check  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tutor_core.answer_check import check  # noqa: E402
 
 x, y, n, a = symbols("x y n a")
 
