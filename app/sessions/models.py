@@ -51,6 +51,8 @@ class SessionTurn(Base):
     provider: Mapped[str] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(100))
     latency_s: Mapped[float] = mapped_column(Float)
+    # solution turns: verified | corrected | unverified | unchecked (see tutoring.schemas)
+    verification: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     session: Mapped[QuestionSession] = relationship(back_populates="turns")

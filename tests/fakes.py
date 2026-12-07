@@ -53,3 +53,15 @@ class ScriptedProvider(Provider):
 
 def make_tutor(provider: Provider) -> Tutor:
     return Tutor(provider=provider, policy=POLICY, provider_name="mock", model=None)
+
+
+class SequenceProvider(Provider):
+    """Returns the given raw replies in order (the last one repeats)."""
+
+    def __init__(self, *raws: str):
+        self.raws = list(raws)
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, system: str, user: str) -> str:
+        self.calls.append((system, user))
+        return self.raws.pop(0) if len(self.raws) > 1 else self.raws[0]
