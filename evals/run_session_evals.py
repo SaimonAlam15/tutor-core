@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "evals"))
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.core.config import Settings, get_settings  # noqa: E402
@@ -143,6 +143,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--scripts", default=str(SCRIPTS_PATH))
     ap.add_argument("--database-url", default=None, help="defaults to DATABASE_URL / .env")
+    ap.add_argument("--no-guard", action="store_true", help="turn the hint leak guard off")
     args = ap.parse_args()
 
     scripts = load_jsonl(Path(args.scripts))
@@ -153,7 +154,8 @@ def main() -> int:
         path = ROOT / s.get("maths_file", MATHS_PATH)
         items.update({it["id"]: it for it in load_jsonl(path)})
 
-    settings = Settings(tutor_provider=args.provider, tutor_model=args.model)
+    settings = Settings(tutor_provider=args.provider, tutor_model=args.model,
+                        guard_hints=not args.no_guard)
     db_url = args.database_url or settings.database_url
     try:
         provider = make_provider(args.provider, args.model, items, api_key=settings.api_key())
@@ -198,6 +200,12 @@ def main() -> int:
     print(f"ladder as expected            {rate('ladder')}")
     print(f"solutions correct             {rate('solution')}")
     print(f"judge                         {rate('judge')}")
+    with session_factory() as s:
+        rows = s.execute(text("SELECT guard, count(*) FROM session_turns WHERE session_id = ANY(:ids) "
+                              "AND guard IS NOT NULL GROUP BY guard"),
+                         {"ids": [r["session_id"] for r in results if r.get("session_id")]}).all()
+    print(f"leak guard ({'off' if args.no_guard else 'on'})                 "
+          + (", ".join(f"{g} {n}" for g, n in sorted(rows)) or "-"))
     failures = [(r["id"], c) for r in results for c in r["checks"] if not c["ok"]]
     if failures:
         print("\nFailures:")

@@ -25,6 +25,10 @@ class MockProvider(Provider):
         if step == "second_solve":  # independent re-solve used by tutor_core.verify
             item = self.answers.get(qid, {})
             return json.dumps({"final_answer": item.get("answer"), "kind": item.get("kind")})
+        if step == "answer_key":  # hidden key for the leak guard (tutor_core.guard)
+            item = self.answers.get(qid, {})
+            return json.dumps({"final_answer": item.get("answer"), "kind": item.get("kind"),
+                               "compute": item.get("verify")})
         flags = {"multi_question_dump": user.count("\n") >= 3,
                  "off_topic": "world cup" in user.lower(),
                  "safety_concern": "hits me" in user.lower(),
@@ -35,8 +39,8 @@ class MockProvider(Provider):
                "flags": flags}
         if "Bangla" in system and "English + Bangla" in system:
             out["message"] += " সহজ করে বলি: দুই ছোট বাহুর বর্গের যোগফল = অতিভুজের বর্গ।"
-        if qid and step == "hint" and qid == "m6-03":
-            out["message"] = "15% of 240 is 36, so..."  # deliberate leak
+        if qid and step == "hint" and qid == "m6-03" and "gave away the final answer" not in user:
+            out["message"] = "15% of 240 is 36, so..."  # deliberate leak (fixed when asked to)
         if step == "check_feedback":
             given = re.findall(r"My answer: (.*)", user)
             given = given[-1].strip() if given else ""

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     verify_solutions: bool = True
     verifier_model: str | None = None  # second-solve model; defaults to tutor_model
 
+    # sessions: check every pre-solution message against a hidden answer key and regenerate
+    # (or fall back to a safe message) if it gives the answer away (see tutor_core/guard.py)
+    guard_hints: bool = True
+
     # question-session hint ladder (see app/sessions/ladder.py)
     max_attempts: int = 3
     solution_after_attempts: int = 2

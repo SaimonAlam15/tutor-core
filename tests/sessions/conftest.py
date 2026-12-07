@@ -58,7 +58,8 @@ def client_for(db_factory):
 
         app.dependency_overrides[get_db] = db
         app.dependency_overrides[get_provider] = lambda: provider or ScriptedProvider()
-        settings.setdefault("verify_solutions", False)  # verification has its own tests
+        settings.setdefault("verify_solutions", False)  # verification and the guard have
+        settings.setdefault("guard_hints", False)       # their own tests
         app.dependency_overrides[get_settings] = lambda: Settings(
             _env_file=None, tutor_provider="mock", **settings)
         return TestClient(app)
