@@ -180,3 +180,23 @@ def test_solution_verification_is_stored_on_the_turn(client_for, db_factory):
     with db_factory() as db:
         stored = db.query(SessionTurn).filter_by(step="solution").one()
     assert stored.verification == "corrected"
+
+
+def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
+    from app.sessions.models import QuestionSession, SessionTurn
+    from tutor_core.providers import MockProvider
+    item = {"id": "m6-03", "question": "Find 15% of 240.", "answer": "36", "kind": "number",
+            "verify": "Rational(15, 100) * 240"}
+    client = client_for(MockProvider({"m6-03": item}), guard_hints=True)
+    r = client.post("/sessions", json={"question": item["question"], "grade": 6})
+    assert "36" not in r.text and "answer_key" not in r.text  # never exposed
+    sid = r.json()["id"]
+    hint = act(client, sid, "hint").json()["turns"][0]["reply"]["message"]
+    assert "36" not in hint  # the mock's planted leak was caught and regenerated
+    with db_factory() as db:
+        qs = db.get(QuestionSession, uuid.UUID(sid))
+        assert (qs.answer_key, qs.answer_key_status) == ("36", "verified")
+        guards = [t.guard for t in db.query(SessionTurn).filter_by(session_id=qs.id)
+                  .order_by(SessionTurn.position)]
+    assert guards == ["clean", "regenerated"]
+    assert "36" not in client.get(f"/sessions/{sid}").text

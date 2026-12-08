@@ -14,4 +14,4 @@ def get_tutor(provider: Provider = Depends(get_provider), policy: str = Depends(
               second_solver: Provider | None = Depends(get_second_solver)) -> Tutor:
     return Tutor(provider=provider, policy=policy, provider_name=settings.tutor_provider,
                  model=settings.tutor_model, verify_solutions=settings.verify_solutions,
-                 second_solver=second_solver)
+                 second_solver=second_solver, guard_hints=settings.guard_hints)

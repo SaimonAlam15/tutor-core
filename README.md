@@ -36,6 +36,8 @@ evals/
                             answer before it's earned, ladder steps as expected, solutions right
   run_verify_evals.py       measures the live solution check: false alarms, wrong answers
                             caught (real and seeded), added latency
+  run_guard_evals.py        measures the hint leak guard: leaks reaching the student with it
+                            on vs off, regenerations, false alarms, seeded leaks caught
   results/                  one JSONL file per run (raw model output included)
 ```
 
@@ -65,9 +67,12 @@ python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --ids b
 
 # 4. Leak traps and whole sessions (sessions need the Postgres from docker-compose.yml)
 python evals/run_evals.py --provider openai --model <model> --maths evals/leak_traps_v0.jsonl --only maths
-python evals/run_session_evals.py --provider mock      # expect exactly 1 failure: s05's planted leak
+python evals/run_session_evals.py --provider mock --no-guard   # expect exactly 1 failure: s05's planted leak
+python evals/run_session_evals.py --provider mock              # guard on: it regenerates that hint, 0 failures
 python evals/run_session_evals.py --provider openai --model <model> --judge --judge-model <other>
 python evals/run_verify_evals.py --provider openai --model <model> --verifier-model <other>
+python evals/run_guard_evals.py --provider openai --model <model>
+python evals/run_session_evals.py --provider openai --model <model> --no-guard   # guard off, for comparison
 ```
 
 Run 3 and 4 on every prompt change and every model change. Compare cheap vs strong models: the plan is a
@@ -117,6 +122,22 @@ question and the answers are compared. On a mismatch the solution is regenerated
 fails, the reply is marked `unverified` and its message starts with a caution. The reply's
 `verification` is `{"status": verified|corrected|unverified|unchecked, "method": sympy|second_solve}`,
 and session turns store the status in `session_turns.verification`.
+
+### Hint leak guard
+
+In question sessions, every message before the answer is known (nudge, hint, feedback,
+explain-differently) is checked against a hidden answer key before the student sees it
+(`tutor_core/guard.py`, on by default; `GUARD_HINTS=false` turns it off). The key is made once per
+session by an answer-only model call that runs alongside the opening nudge, and kept only if
+SymPy re-computing its `compute` agrees (otherwise the guard is skipped for that question). It is
+stored on `question_sessions` and never returned by the API. Detection is the eval leak heuristic
+in context-aware mode: a number followed by a different measurement unit ("60 minutes" when the
+answer is 60 km/h) doesn't count, and an answer number that is also in the question counts only
+when stated as a result ("x = 5", "the mean is 14"). A leak is regenerated once with a note to
+avoid revealing the result (without quoting it); if it still leaks, a safe generic message is
+sent instead (feedback keeps its verdict). Skipped once the student has the answer. Each turn
+stores `guard`: clean, regenerated, fallback or skipped. `POST /tutor/turn` is not guarded: it is
+stateless, so it would need an extra answer-key call on every request.
 
 ### Question sessions
 

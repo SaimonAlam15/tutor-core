@@ -25,6 +25,10 @@ class QuestionSession(Base):
     status: Mapped[str] = mapped_column(String(20), default="open")  # open|solved|solution_shown
     attempts_used: Mapped[int] = mapped_column(default=0)
     hints_given: Mapped[int] = mapped_column(default=0)
+    # hidden answer key for the leak guard; never returned by the API
+    answer_key: Mapped[str | None] = mapped_column(Text)
+    answer_kind: Mapped[str | None] = mapped_column(String(16))
+    answer_key_status: Mapped[str | None] = mapped_column(String(16))  # verified|unverified
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  onupdate=func.now())
@@ -53,6 +57,8 @@ class SessionTurn(Base):
     latency_s: Mapped[float] = mapped_column(Float)
     # solution turns: verified | corrected | unverified | unchecked (see tutoring.schemas)
     verification: Mapped[str | None] = mapped_column(String(16))
+    # pre-solution turns with the guard on: clean | regenerated | fallback | skipped
+    guard: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     session: Mapped[QuestionSession] = relationship(back_populates="turns")

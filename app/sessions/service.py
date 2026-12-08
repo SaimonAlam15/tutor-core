@@ -3,8 +3,11 @@ which tutor step each student action gets (see ladder.py)."""
 from __future__ import annotations
 
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 
 from sqlalchemy.orm import Session
+
+from tutor_core.guard import AnswerKey
 
 from ..tutoring.service import Tutor, TutorError, TurnResult
 from .ladder import LadderRules, can_request_solution, follow_up_after_wrong_answer
@@ -25,7 +28,15 @@ def start_session(db: Session, tutor: Tutor, data: StartSessionRequest) -> Quest
                          language=data.language, interests=data.interests,
                          status="open", attempts_used=0, hints_given=0)
     db.add(qs)
-    _run(qs, tutor, action="start", student_input=None, step="nudge", message=data.question)
+    key = None
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        if tutor.guard_hints:  # made alongside the nudge, so it adds no wait in the usual case
+            key = pool.submit(tutor.make_answer_key, data.question)
+        _run(qs, tutor, action="start", student_input=None, step="nudge",
+             message=data.question, answer_key=key)
+    if key is not None:
+        k = key.result()
+        qs.answer_key, qs.answer_kind, qs.answer_key_status = k.answer, k.kind, k.status
     db.commit()
     return qs
 
@@ -99,16 +110,20 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
 
 
 def _run(qs: QuestionSession, tutor: Tutor, *, action: str, student_input: str | None,
-         step: str, message: str, style_request: str = "none") -> SessionTurn:
+         step: str, message: str, style_request: str = "none",
+         answer_key: AnswerKey | Future | None = None) -> SessionTurn:
+    if answer_key is None and qs.answer_key_status is not None:
+        answer_key = AnswerKey(qs.answer_key, qs.answer_kind, qs.answer_key_status)
     result: TurnResult = tutor.step(
         message, grade=qs.grade, step=step, subject=qs.subject, question=qs.question,
+        answer_key=answer_key, student_has_answer=qs.status != "open",
         hints_given=qs.hints_given, attempts=_attempts_summary(qs), interests=qs.interests,
         language=qs.language, style_request=style_request)
     v = result.reply.verification
     turn = SessionTurn(position=len(qs.turns), action=action, student_input=student_input,
                        step=step, reply=result.reply.model_dump(), provider=tutor.provider_name,
                        model=tutor.model, latency_s=result.latency_s,
-                       verification=v.status if v else None)
+                       verification=v.status if v else None, guard=result.guard)
     qs.turns.append(turn)
     return turn
 
