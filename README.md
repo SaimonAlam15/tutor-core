@@ -43,36 +43,37 @@ evals/
 
 ## Setup
 
+Needs [uv](https://docs.astral.sh/uv/). Add a dependency with `uv add <package>` (or `uv add --dev` for test tools).
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+uv sync                                 # creates .venv and installs everything in uv.lock (dev tools too)
 ```
 
 ## Commands
 
 ```bash
 # 1. After adding or editing questions: make sure the dataset's own answers are right
-python evals/verify_answers.py evals/maths_g6_10_v0.jsonl
+uv run python evals/verify_answers.py evals/maths_g6_10_v0.jsonl
 
 # 2. Test the harness without API calls (the fake model leaks one hint and gets one
 #    answer wrong on purpose, so you should see exactly 2 failures)
-python evals/run_evals.py --provider mock
+uv run python evals/run_evals.py --provider mock
 
 # 3. Real run
 export ANTHROPIC_API_KEY=...            # or OPENAI_API_KEY with --provider openai
-python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5
-python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --judge   # + rubric grading
-python evals/run_evals.py --provider anthropic --model claude-haiku-5-5 --only maths --grades 9 10
-python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --ids b04 b05 b06
+uv run python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5
+uv run python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --judge   # + rubric grading
+uv run python evals/run_evals.py --provider anthropic --model claude-haiku-5-5 --only maths --grades 9 10
+uv run python evals/run_evals.py --provider anthropic --model claude-sonnet-5-5 --ids b04 b05 b06
 
 # 4. Leak traps and whole sessions (sessions need the Postgres from docker-compose.yml)
-python evals/run_evals.py --provider openai --model <model> --maths evals/leak_traps_v0.jsonl --only maths
-python evals/run_session_evals.py --provider mock --no-guard   # expect exactly 1 failure: s05's planted leak
-python evals/run_session_evals.py --provider mock              # guard on: it regenerates that hint, 0 failures
-python evals/run_session_evals.py --provider openai --model <model> --judge --judge-model <other>
-python evals/run_verify_evals.py --provider openai --model <model> --verifier-model <other>
-python evals/run_guard_evals.py --provider openai --model <model>
-python evals/run_session_evals.py --provider openai --model <model> --no-guard   # guard off, for comparison
+uv run python evals/run_evals.py --provider openai --model <model> --maths evals/leak_traps_v0.jsonl --only maths
+uv run python evals/run_session_evals.py --provider mock --no-guard   # expect exactly 1 failure: s05's planted leak
+uv run python evals/run_session_evals.py --provider mock              # guard on: it regenerates that hint, 0 failures
+uv run python evals/run_session_evals.py --provider openai --model <model> --judge --judge-model <other>
+uv run python evals/run_verify_evals.py --provider openai --model <model> --verifier-model <other>
+uv run python evals/run_guard_evals.py --provider openai --model <model>
+uv run python evals/run_session_evals.py --provider openai --model <model> --no-guard   # guard off, for comparison
 ```
 
 Run 3 and 4 on every prompt change and every model change. Compare cheap vs strong models: the plan is a
@@ -81,22 +82,20 @@ cheaper model for nudges and hints, a stronger one for full solutions, and these
 ## API
 
 ```bash
-pip install -r requirements-dev.txt     # adds pytest + httpx for the tests
-
 # .env (git-ignored) or environment variables
 TUTOR_PROVIDER=openai                   # mock (default), anthropic or openai
 TUTOR_MODEL=gpt-6.1-terra
 OPENAI_API_KEY=...                      # or ANTHROPIC_API_KEY
 
 docker compose up -d                    # Postgres 17 on localhost:5434
-alembic upgrade head                    # create/upgrade the tables
-uvicorn app.main:app --reload           # docs at http://localhost:8000/docs
-pytest                                  # session tests use the tutor_core_test database
+uv run alembic upgrade head             # create/upgrade the tables
+uv run uvicorn app.main:app --reload --port 8001   # docs at http://localhost:8001/docs
+uv run pytest                           # session tests use the tutor_core_test database
 ```
 
 `DATABASE_URL` defaults to the local Docker database; set it (in `.env` or the environment) for
-any other Postgres. After changing a model: `alembic revision --autogenerate -m "..."`, read the
-generated file, then `alembic upgrade head`.
+any other Postgres. After changing a model: `uv run alembic revision --autogenerate -m "..."`, read the
+generated file, then `uv run alembic upgrade head`.
 
 `POST /tutor/turn` runs one step of the hint ladder:
 

@@ -1,3 +1,24 @@
+[project]
+name = "tutor-core"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.13",
+    "anthropic>=0.40",
+    "fastapi>=0.115",
+    "openai>=1.40",
+    "psycopg[binary]>=3.1",
+    "pydantic-settings>=2.4",
+    "sqlalchemy>=2.0",
+    "sympy>=1.12",
+    "uvicorn[standard]>=0.30",
+]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]

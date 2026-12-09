@@ -1,9 +1,0 @@
-sympy>=1.12
-anthropic>=0.40
-openai>=1.40
-fastapi>=0.115
-uvicorn[standard]>=0.30
-pydantic-settings>=2.4
-sqlalchemy>=2.0
-psycopg[binary]>=3.1
-alembic>=1.13
