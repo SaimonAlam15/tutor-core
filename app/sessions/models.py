@@ -1,40 +1,58 @@
 from __future__ import annotations
 
-import uuid
+from uuid import UUID, uuid4
 from datetime import datetime
+from typing import TYPE_CHECKING
+import enum
 
 from sqlalchemy import DateTime, Float, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from ..core.db import Base
+from ..core.db import Base, str_enum
+from ..core.enums import Language
 
+
+if TYPE_CHECKING:
+    from ..students.models import Student
+
+
+class SessionStatus(enum.StrEnum):
+    OPEN = "open"
+    SOLVED = "solved"
+    SOLUTION_SHOWN = "solution_shown"
+
+
+class AnswerKeyStatus(enum.StrEnum):
+    VERIFIED = "verified"
+    UNVERIFIED = "unverified"
 
 class QuestionSession(Base):
     """One student working through one question."""
 
     __tablename__ = "question_sessions"
-    __mapper_args__ = {"eager_defaults": True}  # load server-side timestamps on insert
+    __mapper_args__ = {"eager_defaults": True}
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     subject: Mapped[str] = mapped_column(String(32))
     grade: Mapped[int]
     question: Mapped[str] = mapped_column(Text)
-    language: Mapped[str] = mapped_column(String(32))
+    language: Mapped[Language] = mapped_column(str_enum(Language), default=Language.ENGLISH)
     interests: Mapped[str] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(20), default="open")  # open|solved|solution_shown
+    status: Mapped[SessionStatus] = mapped_column(str_enum(SessionStatus), default=SessionStatus.OPEN)
     attempts_used: Mapped[int] = mapped_column(default=0)
     hints_given: Mapped[int] = mapped_column(default=0)
     # hidden answer key for the leak guard; never returned by the API
     answer_key: Mapped[str | None] = mapped_column(Text)
     answer_kind: Mapped[str | None] = mapped_column(String(16))
-    answer_key_status: Mapped[str | None] = mapped_column(String(16))  # verified|unverified
+    answer_key_status: Mapped[AnswerKeyStatus | None] = mapped_column(str_enum(AnswerKeyStatus))  # verified|unverified
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  onupdate=func.now())
-
     turns: Mapped[list[SessionTurn]] = relationship(
         back_populates="session", order_by="SessionTurn.position", cascade="all, delete-orphan")
+    student_id: Mapped[UUID | None] = mapped_column(ForeignKey("students.id", ondelete="CASCADE"), nullable=True, index=True)
+    student: Mapped[Student | None] = relationship(back_populates="sessions")
 
 
 class SessionTurn(Base):
@@ -45,7 +63,7 @@ class SessionTurn(Base):
     __mapper_args__ = {"eager_defaults": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    session_id: Mapped[uuid.UUID] = mapped_column(
+    session_id: Mapped[UUID] = mapped_column(
         ForeignKey("question_sessions.id", ondelete="CASCADE"), index=True)
     position: Mapped[int]
     action: Mapped[str] = mapped_column(String(16))  # start|hint|answer|solution|explain
@@ -60,5 +78,24 @@ class SessionTurn(Base):
     # pre-solution turns with the guard on: clean | regenerated | fallback | skipped
     guard: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
     session: Mapped[QuestionSession] = relationship(back_populates="turns")
+
+
+class SafetyFlag(Base):
+    """A turn the tutor marked safety_concern, waiting for a human to look at it."""
+
+    __tablename__ = "safety_flags"
+    __mapper_args__ = {"eager_defaults": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    turn_id: Mapped[int] = mapped_column(
+        ForeignKey("session_turns.id", ondelete="CASCADE"), unique=True)
+    session_id: Mapped[UUID] = mapped_column(
+        ForeignKey("question_sessions.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), index=True)
+    student_input: Mapped[str | None] = mapped_column(Text)  # what the student wrote
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_note: Mapped[str | None] = mapped_column(Text)
+    turn: Mapped[SessionTurn] = relationship()

@@ -11,7 +11,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings, get_settings
-from app.core.db import get_db
+from app.core.db import Base, get_db
 from app.core.llm import get_provider
 from app.main import create_app
 from tests.fakes import ScriptedProvider
@@ -39,7 +39,9 @@ def engine():
 @pytest.fixture
 def db_factory(engine):
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE question_sessions, session_turns"))
+        # every app table, so new foreign keys (e.g. safety_flags) never block the truncate
+        tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+        conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     return sessionmaker(bind=engine, expire_on_commit=False)
 
 

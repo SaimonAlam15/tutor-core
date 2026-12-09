@@ -7,7 +7,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
 from app.core.db import Base
-import app.sessions.models  # noqa: F401  (register tables on Base.metadata)
+import app.models  # noqa: F401  (register tables on Base.metadata)
 
 config = context.config
 if config.config_file_name is not None:
