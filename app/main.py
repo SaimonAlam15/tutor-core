@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
+from . import models  # noqa: F401  (register every table before the first query)
 from .sessions.router import router as sessions_router
 from .tutoring.router import router as tutoring_router
 
