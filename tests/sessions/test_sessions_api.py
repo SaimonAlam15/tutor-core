@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from tests.fakes import FixedProvider, ScriptedProvider, reply
@@ -182,6 +183,11 @@ def test_solution_verification_is_stored_on_the_turn(client_for, db_factory):
     assert stored.verification == "corrected"
 
 
+def _tutor_text(session: dict) -> str:
+    """Everything the tutor said in a session response, as one string."""
+    return json.dumps([turn["reply"] for turn in session["turns"]])
+
+
 def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
     from app.sessions.models import QuestionSession, SessionTurn
     from tutor_core.providers import MockProvider
@@ -189,7 +195,8 @@ def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
             "verify": "Rational(15, 100) * 240"}
     client = client_for(MockProvider({"m6-03": item}), guard_hints=True)
     r = client.post("/sessions", json={"question": item["question"], "grade": 6})
-    assert "36" not in r.text and "answer_key" not in r.text  # never exposed
+    assert "answer_key" not in r.text  # never exposed
+    assert "36" not in _tutor_text(r.json())  # search replies only: ids and timestamps can contain "36"
     sid = r.json()["id"]
     hint = act(client, sid, "hint").json()["turns"][0]["reply"]["message"]
     assert "36" not in hint  # the mock's planted leak was caught and regenerated
@@ -199,4 +206,6 @@ def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
         guards = [t.guard for t in db.query(SessionTurn).filter_by(session_id=qs.id)
                   .order_by(SessionTurn.position)]
     assert guards == ["clean", "regenerated"]
-    assert "36" not in client.get(f"/sessions/{sid}").text
+    detail = client.get(f"/sessions/{sid}")
+    assert "answer_key" not in detail.text
+    assert "36" not in _tutor_text(detail.json())
