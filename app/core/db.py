@@ -1,15 +1,14 @@
 """Database engine and sessions. Each module defines its tables in its own models.py on Base."""
+
 from __future__ import annotations
 
 import enum
-
 from collections.abc import Iterator
 from functools import lru_cache
 
-from sqlalchemy import create_engine
+from sqlalchemy import Enum, create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-from sqlalchemy import Enum
 
 from .config import get_settings
 
@@ -38,5 +37,12 @@ def get_db() -> Iterator[Session]:
 
 
 def str_enum(e: type[enum.Enum]) -> Enum:
-    return Enum(e, native_enum=False, values_callable=lambda cls: [m.value for m in cls],
-                validate_strings=True, length=32, create_constraint=True, name=e.__name__.lower())
+    return Enum(
+        e,
+        native_enum=False,
+        values_callable=lambda cls: [m.value for m in cls],
+        validate_strings=True,
+        length=32,
+        create_constraint=True,
+        name=e.__name__.lower(),
+    )

@@ -1,5 +1,6 @@
 """Sign-in rules: check passwords, issue, rotate and revoke refresh tokens.
 Queries go through the repositories; this class commits once per operation."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -9,8 +10,13 @@ from sqlalchemy.orm import Session
 from ..core.config import Settings
 from .models import RefreshToken, User
 from .repository import RefreshTokenRepository, UserRepository
-from .security import (create_access_token, hash_password, hash_refresh_token,
-                       new_refresh_token, verify_password)
+from .security import (
+    create_access_token,
+    hash_password,
+    hash_refresh_token,
+    new_refresh_token,
+    verify_password,
+)
 
 # checked when the login doesn't exist, so a wrong email takes as long as a wrong password
 _DUMMY_HASH = hash_password("not-a-real-password")
@@ -21,8 +27,9 @@ def _now() -> datetime:
 
 
 class AuthService:
-    def __init__(self, db: Session, users: UserRepository, tokens: RefreshTokenRepository,
-                 settings: Settings) -> None:
+    def __init__(
+        self, db: Session, users: UserRepository, tokens: RefreshTokenRepository, settings: Settings
+    ) -> None:
         self.db = db
         self.users = users
         self.tokens = tokens
@@ -38,9 +45,13 @@ class AuthService:
     def issue_tokens(self, user: User) -> tuple[str, str]:
         """Returns (access token, raw refresh token). Commits."""
         raw, token_hash = new_refresh_token()
-        self.tokens.add(RefreshToken(
-            user_id=user.id, token_hash=token_hash,
-            expires_at=_now() + timedelta(days=self.settings.refresh_token_days)))
+        self.tokens.add(
+            RefreshToken(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=_now() + timedelta(days=self.settings.refresh_token_days),
+            )
+        )
         self.db.commit()
         return create_access_token(user.id, user.role, self.settings), raw
 

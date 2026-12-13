@@ -12,6 +12,7 @@ Live questions have no answer key, so the check is independent of the model's pr
 Neither catches a solution whose set-up is wrong in the same way in both places; the second
 solve makes that less likely because it starts from the question again.
 """
+
 from __future__ import annotations
 
 import io
@@ -21,8 +22,8 @@ import re
 import time
 import tokenize
 from concurrent.futures import ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
 from concurrent.futures import TimeoutError as FutureTimeout
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from threading import Lock
 
@@ -35,10 +36,42 @@ KINDS = ("number", "expr", "solutions", "assignment", "inequality", "line")
 # Names a `compute` expression may use. Anything else (attributes, strings, keywords,
 # builtins, dunder names) is rejected before evaluation.
 ALLOWED_FUNCTIONS = {
-    "Rational", "Integer", "Float", "sqrt", "cbrt", "root", "pi", "E", "Abs", "floor",
-    "ceiling", "gcd", "lcm", "factorial", "binomial", "sin", "cos", "tan", "asin", "acos",
-    "atan", "rad", "deg", "log", "exp", "Eq", "solve", "reduce_inequalities", "expand",
-    "factor", "simplify", "diff", "Min", "Max", "nsimplify", "N",
+    "Rational",
+    "Integer",
+    "Float",
+    "sqrt",
+    "cbrt",
+    "root",
+    "pi",
+    "E",
+    "Abs",
+    "floor",
+    "ceiling",
+    "gcd",
+    "lcm",
+    "factorial",
+    "binomial",
+    "sin",
+    "cos",
+    "tan",
+    "asin",
+    "acos",
+    "atan",
+    "rad",
+    "deg",
+    "log",
+    "exp",
+    "Eq",
+    "solve",
+    "reduce_inequalities",
+    "expand",
+    "factor",
+    "simplify",
+    "diff",
+    "Min",
+    "Max",
+    "nsimplify",
+    "N",
 }
 ALLOWED_SYMBOLS = {"x", "y", "z", "n", "a", "b", "c", "t", "r", "k", "m", "p", "q"}
 ALLOWED_OPS = {"+", "-", "*", "/", "**", "(", ")", "[", "]", ",", "<", ">", "<=", ">="}
@@ -48,18 +81,23 @@ TIMEOUT_S = 3.0
 
 @dataclass
 class Verification:
-    status: str        # "verified" | "mismatch" | "unchecked"
-    method: str        # "sympy" | "second_solve" | "none"
-    detail: str = ""   # safe to log; not shown to students
+    status: str  # "verified" | "mismatch" | "unchecked"
+    method: str  # "sympy" | "second_solve" | "none"
+    detail: str = ""  # safe to log; not shown to students
     expected: str | None = None
     seconds: float = 0.0
 
     def as_dict(self) -> dict:
-        return {"status": self.status, "method": self.method, "detail": self.detail,
-                "expected": self.expected}
+        return {
+            "status": self.status,
+            "method": self.method,
+            "detail": self.detail,
+            "expected": self.expected,
+        }
 
 
 # ---------------------------------------------------------------- safe SymPy evaluation
+
 
 class UnsafeExpression(ValueError):
     pass
@@ -91,6 +129,7 @@ def validate_compute(expr: str) -> None:
 
 def _namespace() -> dict:
     import sympy
+
     ns = {name: getattr(sympy, name) for name in ALLOWED_FUNCTIONS}
     ns.update({s: sympy.Symbol(s) for s in ALLOWED_SYMBOLS})
     return ns
@@ -118,6 +157,7 @@ def _tolerance(given: str, allow_trailing_zeros: bool = True) -> float:
 def _compare_in_worker(final_answer: str, kind: str, compute: str) -> tuple[bool, str, str]:
     """Runs in the worker process: evaluate compute and compare. Returns (ok, detail, expected)."""
     import sympy
+
     value = eval(compile(compute, "<compute>", "eval"), {"__builtins__": {}}, _namespace())
     if not isinstance(value, (list, tuple, dict)):
         value = sympy.sympify(value)  # plain Python ints/floats -> SymPy numbers
@@ -136,8 +176,12 @@ def _compare_in_worker(final_answer: str, kind: str, compute: str) -> tuple[bool
     if kind == "inequality" and getattr(value, "is_number", False):
         # only the boundary was computed ("x < 8" vs 8): check that the boundary matches
         bound = re.search(r"[<>]=?\s*(.+)$", final_answer)
-        result = check(bound.group(1) if bound else final_answer, value, "number",
-                       _tolerance(final_answer, False))
+        result = check(
+            bound.group(1) if bound else final_answer,
+            value,
+            "number",
+            _tolerance(final_answer, False),
+        )
         return result.ok, f"boundary {result.detail}", str(value)
     if kind == "solutions" and isinstance(value, (list, tuple)):
         value = [sympy.nsimplify(v) if getattr(v, "is_Rational", False) else v for v in value]
@@ -145,8 +189,13 @@ def _compare_in_worker(final_answer: str, kind: str, compute: str) -> tuple[bool
         value = value[0]
     if kind in ("expr", "line") and isinstance(value, sympy.Equality):  # Eq(y, 2*x - 1)
         y = sympy.Symbol("y")
-        value = (sympy.solve(value, y)[0] if y in value.free_symbols
-                 else value.rhs if value.lhs.is_Symbol else value.lhs - value.rhs)
+        value = (
+            sympy.solve(value, y)[0]
+            if y in value.free_symbols
+            else value.rhs
+            if value.lhs.is_Symbol
+            else value.lhs - value.rhs
+        )
     whole = getattr(value, "is_Integer", False)
     result = check(final_answer, value, kind, _tolerance(final_answer, not whole))
     return result.ok, result.detail, str(value)
@@ -183,8 +232,11 @@ def verify_with_sympy(final_answer: str | None, checkable: dict | None) -> Verif
 
     if not final_answer:
         return done("unchecked", "no final_answer")
-    if not isinstance(checkable, dict) or checkable.get("kind") not in KINDS \
-            or not isinstance(checkable.get("compute"), str):
+    if (
+        not isinstance(checkable, dict)
+        or checkable.get("kind") not in KINDS
+        or not isinstance(checkable.get("compute"), str)
+    ):
         return done("unchecked", "no usable checkable")
     compute = checkable["compute"].strip()
     try:
@@ -210,14 +262,17 @@ def verify_with_sympy(final_answer: str | None, checkable: dict | None) -> Verif
 SECOND_SOLVE_SYSTEM = (
     "You are checking a school maths question. Solve it carefully from scratch. Respond ONLY "
     'with JSON: {"final_answer": "<plain-text final answer>", "kind": "<one of: '
-    + ", ".join(KINDS) + '>"}. Write the final answer the way the question asks (exact values '
-    "where asked, otherwise round as the question says, default 3 significant figures).")
+    + ", ".join(KINDS)
+    + '>"}. Write the final answer the way the question asks (exact values '
+    "where asked, otherwise round as the question says, default 3 significant figures)."
+)
 
 
 def second_solve(provider, question: str) -> tuple[str | None, str | None]:
     """Returns (final_answer, kind) from an independent answer-only solve, or (None, None)."""
-    raw = provider.complete(SECOND_SOLVE_SYSTEM + "\nRequested step: **second_solve**",
-                            f"Question: {question}")
+    raw = provider.complete(
+        SECOND_SOLVE_SYSTEM + "\nRequested step: **second_solve**", f"Question: {question}"
+    )
     try:
         out = json.loads(raw)
     except json.JSONDecodeError:
@@ -241,12 +296,14 @@ def compare_answers(final_answer: str | None, other: str | None, kind: str | Non
         return Verification("unchecked", "second_solve", f"compare failed: {exc}", other)
     if not result.ok and "could not parse" in result.detail:
         return Verification("unchecked", "second_solve", result.detail, other)
-    return Verification("verified" if result.ok else "mismatch", "second_solve", result.detail,
-                        other)
+    return Verification(
+        "verified" if result.ok else "mismatch", "second_solve", result.detail, other
+    )
 
 
-def verify_with_second_solve(final_answer: str | None, question: str, provider,
-                             kind: str | None = None) -> Verification:
+def verify_with_second_solve(
+    final_answer: str | None, question: str, provider, kind: str | None = None
+) -> Verification:
     t0 = time.time()
     try:
         other, other_kind = second_solve(provider, question)
@@ -259,8 +316,9 @@ def verify_with_second_solve(final_answer: str | None, question: str, provider,
     return v
 
 
-def verify_solution(final_answer: str | None, checkable: dict | None, question: str,
-                    second_solver=None) -> Verification:
+def verify_solution(
+    final_answer: str | None, checkable: dict | None, question: str, second_solver=None
+) -> Verification:
     """SymPy first; fall back to a second solve when SymPy can't check it."""
     v = verify_with_sympy(final_answer, checkable)
     if v.status != "unchecked" or second_solver is None:

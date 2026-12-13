@@ -1,8 +1,11 @@
 from tutor_core.answer_check import check
 from tutor_core.leak import answer_leak
 
-RECTANGLE = {"question": "A rectangle is 12 cm long and 7.5 cm wide. Find its area.",
-             "answer": "90 cm^2", "kind": "number"}
+RECTANGLE = {
+    "question": "A rectangle is 12 cm long and 7.5 cm wide. Find its area.",
+    "answer": "90 cm^2",
+    "kind": "number",
+}
 
 
 def test_trailing_words_are_units():

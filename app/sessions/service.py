@@ -1,5 +1,6 @@
 """Question sessions: the server keeps the question, attempts, hints and replies, and decides
 which tutor step each student action gets (see ladder.py)."""
+
 from __future__ import annotations
 
 import uuid
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from tutor_core.guard import AnswerKey
 
-from ..tutoring.service import Tutor, TutorError, TurnResult
+from ..tutoring.service import TurnResult, Tutor, TutorError
 from .ladder import LadderRules, can_request_solution, follow_up_after_wrong_answer
 from .models import QuestionSession, SessionTurn
 from .schemas import ActionRequest, SessionDetail, SessionSummary, StartSessionRequest, TurnView
@@ -24,16 +25,30 @@ class ActionNotAllowed(Exception):
 
 
 def start_session(db: Session, tutor: Tutor, data: StartSessionRequest) -> QuestionSession:
-    qs = QuestionSession(subject=data.subject, grade=data.grade, question=data.question,
-                         language=data.language, interests=data.interests,
-                         status="open", attempts_used=0, hints_given=0)
+    qs = QuestionSession(
+        subject=data.subject,
+        grade=data.grade,
+        question=data.question,
+        language=data.language,
+        interests=data.interests,
+        status="open",
+        attempts_used=0,
+        hints_given=0,
+    )
     db.add(qs)
     key = None
     with ThreadPoolExecutor(max_workers=1) as pool:
         if tutor.guard_hints:  # made alongside the nudge, so it adds no wait in the usual case
             key = pool.submit(tutor.make_answer_key, data.question)
-        _run(qs, tutor, action="start", student_input=None, step="nudge",
-             message=data.question, answer_key=key)
+        _run(
+            qs,
+            tutor,
+            action="start",
+            student_input=None,
+            step="nudge",
+            message=data.question,
+            answer_key=key,
+        )
     if key is not None:
         k = key.result()
         qs.answer_key, qs.answer_kind, qs.answer_key_status = k.answer, k.kind, k.status
@@ -48,8 +63,9 @@ def get_session(db: Session, session_id: uuid.UUID) -> QuestionSession:
     return qs
 
 
-def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.UUID,
-                action: ActionRequest) -> tuple[QuestionSession, list[SessionTurn]]:
+def take_action(
+    db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.UUID, action: ActionRequest
+) -> tuple[QuestionSession, list[SessionTurn]]:
     """Runs the tutor step(s) for one student action. Commits only at the end: if a model call
     fails, the request's database session closes uncommitted, nothing is saved, and the student
     can simply retry. The row lock stops two actions racing on one session."""
@@ -61,22 +77,46 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
 
     new: list[SessionTurn] = []
     if action.type == "hint":
-        new.append(_run(qs, tutor, action="hint", student_input=None, step="hint",
-                        message=_with_history(qs, "Please give me the next hint.")))
+        new.append(
+            _run(
+                qs,
+                tutor,
+                action="hint",
+                student_input=None,
+                step="hint",
+                message=_with_history(qs, "Please give me the next hint."),
+            )
+        )
         qs.hints_given += 1
 
     elif action.type == "solution":
         if not can_request_solution(rules, qs.attempts_used, qs.hints_given):
-            raise ActionNotAllowed("have a go first: the solution unlocks after "
-                                   f"{rules.solution_after_attempts} attempts, or 1 attempt "
-                                   f"and {rules.solution_after_hints} hints")
-        new.append(_run(qs, tutor, action="solution", student_input=None, step="solution",
-                        message=_with_history(qs, "Please show me the full solution.")))
+            raise ActionNotAllowed(
+                "have a go first: the solution unlocks after "
+                f"{rules.solution_after_attempts} attempts, or 1 attempt "
+                f"and {rules.solution_after_hints} hints"
+            )
+        new.append(
+            _run(
+                qs,
+                tutor,
+                action="solution",
+                student_input=None,
+                step="solution",
+                message=_with_history(qs, "Please show me the full solution."),
+            )
+        )
         qs.status = "solution_shown"
 
     elif action.type == "answer":
-        turn = _run(qs, tutor, action="answer", student_input=action.text, step="check_feedback",
-                    message=_with_history(qs, f"My answer: {action.text}"))
+        turn = _run(
+            qs,
+            tutor,
+            action="answer",
+            student_input=action.text,
+            step="check_feedback",
+            message=_with_history(qs, f"My answer: {action.text}"),
+        )
         new.append(turn)
         verdict = turn.reply.get("answer_verdict")
         if verdict is None:
@@ -90,48 +130,102 @@ def take_action(db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.
             # the follow-up sees the feedback just given, so it continues from the student's
             # latest attempt instead of starting the method again
             if follow == "hint":
-                new.append(_run(qs, tutor, action="hint", student_input=None, step="hint",
-                                message=_with_history(qs, AFTER_WRONG_ANSWER)))
+                new.append(
+                    _run(
+                        qs,
+                        tutor,
+                        action="hint",
+                        student_input=None,
+                        step="hint",
+                        message=_with_history(qs, AFTER_WRONG_ANSWER),
+                    )
+                )
                 qs.hints_given += 1
             elif follow == "solution":
-                new.append(_run(qs, tutor, action="solution", student_input=None, step="solution",
-                                message=_with_history(qs, "Please show me the full solution.")))
+                new.append(
+                    _run(
+                        qs,
+                        tutor,
+                        action="solution",
+                        student_input=None,
+                        step="solution",
+                        message=_with_history(qs, "Please show me the full solution."),
+                    )
+                )
                 qs.status = "solution_shown"
 
     elif action.type == "explain":
         last = qs.turns[-1].reply["message"]
-        new.append(_run(qs, tutor, action="explain", student_input=action.text,
-                        step="explain_my_way", style_request=action.text,
-                        message=_with_history(qs, f"Your last explanation:\n{last}\n\n"
-                                                  f"Please explain it differently: {action.text}")))
+        new.append(
+            _run(
+                qs,
+                tutor,
+                action="explain",
+                student_input=action.text,
+                step="explain_my_way",
+                style_request=action.text,
+                message=_with_history(
+                    qs,
+                    f"Your last explanation:\n{last}\n\n"
+                    f"Please explain it differently: {action.text}",
+                ),
+            )
+        )
 
     db.commit()
     return qs, new
 
 
-def _run(qs: QuestionSession, tutor: Tutor, *, action: str, student_input: str | None,
-         step: str, message: str, style_request: str = "none",
-         answer_key: AnswerKey | Future | None = None) -> SessionTurn:
+def _run(
+    qs: QuestionSession,
+    tutor: Tutor,
+    *,
+    action: str,
+    student_input: str | None,
+    step: str,
+    message: str,
+    style_request: str = "none",
+    answer_key: AnswerKey | Future | None = None,
+) -> SessionTurn:
     if answer_key is None and qs.answer_key_status is not None:
         answer_key = AnswerKey(qs.answer_key, qs.answer_kind, qs.answer_key_status)
     result: TurnResult = tutor.step(
-        message, grade=qs.grade, step=step, subject=qs.subject, question=qs.question,
-        answer_key=answer_key, student_has_answer=qs.status != "open",
-        hints_given=qs.hints_given, attempts=_attempts_summary(qs), interests=qs.interests,
-        language=qs.language, style_request=style_request)
+        message,
+        grade=qs.grade,
+        step=step,
+        subject=qs.subject,
+        question=qs.question,
+        answer_key=answer_key,
+        student_has_answer=qs.status != "open",
+        hints_given=qs.hints_given,
+        attempts=_attempts_summary(qs),
+        interests=qs.interests,
+        language=qs.language,
+        style_request=style_request,
+    )
     v = result.reply.verification
-    turn = SessionTurn(position=len(qs.turns), action=action, student_input=student_input,
-                       step=step, reply=result.reply.model_dump(), provider=tutor.provider_name,
-                       model=tutor.model, latency_s=result.latency_s,
-                       verification=v.status if v else None, guard=result.guard)
+    turn = SessionTurn(
+        position=len(qs.turns),
+        action=action,
+        student_input=student_input,
+        step=step,
+        reply=result.reply.model_dump(),
+        provider=tutor.provider_name,
+        model=tutor.model,
+        latency_s=result.latency_s,
+        verification=v.status if v else None,
+        guard=result.guard,
+    )
     qs.turns.append(turn)
     return turn
 
 
-AFTER_WRONG_ANSWER = ("That answer wasn't right. Please give me the next hint, starting from "
-                      "the part of my working that was correct, not from the beginning.")
-HISTORY_TURNS = 8        # most recent turns sent back to the model
-HISTORY_CHARS = 600      # per tutor message
+AFTER_WRONG_ANSWER = (
+    "That answer wasn't right. Please give me the next hint, starting from "
+    "the part of my working that was correct, not from the beginning."
+)
+HISTORY_TURNS = 8  # most recent turns sent back to the model
+HISTORY_CHARS = 600  # per tutor message
 
 
 def _with_history(qs: QuestionSession, request: str) -> str:
@@ -152,25 +246,35 @@ def _with_history(qs: QuestionSession, request: str) -> str:
 
 
 def _attempts_summary(qs: QuestionSession) -> str:
-    tries = [(t.student_input, t.reply.get("answer_verdict")) for t in qs.turns
-             if t.action == "answer" and t.reply.get("answer_verdict") in ("correct", "incorrect")]
+    tries = [
+        (t.student_input, t.reply.get("answer_verdict"))
+        for t in qs.turns
+        if t.action == "answer" and t.reply.get("answer_verdict") in ("correct", "incorrect")
+    ]
     if not tries:
         return "none yet"
-    return "; ".join(f"attempt {i}: {text!r} ({verdict})" for i, (text, verdict) in enumerate(tries, 1))
+    return "; ".join(
+        f"attempt {i}: {text!r} ({verdict})" for i, (text, verdict) in enumerate(tries, 1)
+    )
 
 
 def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
     return SessionSummary(
-        id=qs.id, subject=qs.subject, grade=qs.grade, question=qs.question, status=qs.status,
+        id=qs.id,
+        subject=qs.subject,
+        grade=qs.grade,
+        question=qs.question,
+        status=qs.status,
         attempts_used=qs.attempts_used,
         attempts_left=max(0, rules.max_attempts - qs.attempts_used) if qs.status == "open" else 0,
         hints_given=qs.hints_given,
-        can_request_solution=qs.status == "open" and can_request_solution(
-            rules, qs.attempts_used, qs.hints_given),
+        can_request_solution=qs.status == "open"
+        and can_request_solution(rules, qs.attempts_used, qs.hints_given),
         created_at=qs.created_at,
     )
 
 
 def to_detail(qs: QuestionSession, rules: LadderRules) -> SessionDetail:
-    return SessionDetail(**to_summary(qs, rules).model_dump(),
-                         turns=[TurnView.model_validate(t) for t in qs.turns])
+    return SessionDetail(
+        **to_summary(qs, rules).model_dump(), turns=[TurnView.model_validate(t) for t in qs.turns]
+    )

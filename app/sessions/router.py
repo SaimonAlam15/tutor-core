@@ -17,9 +17,12 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
 @router.post("", response_model=SessionDetail, status_code=status.HTTP_201_CREATED)
-def start(data: StartSessionRequest, db: Session = Depends(get_db),
-          tutor: Tutor = Depends(get_tutor),
-          rules: LadderRules = Depends(get_ladder_rules)) -> SessionDetail:
+def start(
+    data: StartSessionRequest,
+    db: Session = Depends(get_db),
+    tutor: Tutor = Depends(get_tutor),
+    rules: LadderRules = Depends(get_ladder_rules),
+) -> SessionDetail:
     """Start a question. The tutor replies with a nudge."""
     try:
         qs = service.start_session(db, tutor, data)
@@ -29,8 +32,11 @@ def start(data: StartSessionRequest, db: Session = Depends(get_db),
 
 
 @router.get("/{session_id}", response_model=SessionDetail)
-def get(session_id: uuid.UUID, db: Session = Depends(get_db),
-        rules: LadderRules = Depends(get_ladder_rules)) -> SessionDetail:
+def get(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    rules: LadderRules = Depends(get_ladder_rules),
+) -> SessionDetail:
     try:
         return service.to_detail(service.get_session(db, session_id), rules)
     except service.SessionNotFound:
@@ -38,9 +44,13 @@ def get(session_id: uuid.UUID, db: Session = Depends(get_db),
 
 
 @router.post("/{session_id}/actions", response_model=ActionResponse)
-def act(session_id: uuid.UUID, action: ActionRequest, db: Session = Depends(get_db),
-        tutor: Tutor = Depends(get_tutor),
-        rules: LadderRules = Depends(get_ladder_rules)) -> ActionResponse:
+def act(
+    session_id: uuid.UUID,
+    action: ActionRequest,
+    db: Session = Depends(get_db),
+    tutor: Tutor = Depends(get_tutor),
+    rules: LadderRules = Depends(get_ladder_rules),
+) -> ActionResponse:
     """hint | answer (text = the answer) | solution | explain (text = the style).
     The server chooses the tutor step(s) from the session's attempts and hints."""
     try:
@@ -51,5 +61,6 @@ def act(session_id: uuid.UUID, action: ActionRequest, db: Session = Depends(get_
         raise HTTPException(status_code=409, detail=str(exc))
     except TutorError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
-    return ActionResponse(session=service.to_summary(qs, rules),
-                          turns=[TurnView.model_validate(t) for t in turns])
+    return ActionResponse(
+        session=service.to_summary(qs, rules), turns=[TurnView.model_validate(t) for t in turns]
+    )

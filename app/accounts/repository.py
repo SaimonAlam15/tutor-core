@@ -1,4 +1,5 @@
 """Database access for accounts. Repositories flush but never commit: the service owns the transaction."""
+
 from __future__ import annotations
 
 import uuid
@@ -38,18 +39,20 @@ class RefreshTokenRepository:
 
     def get_by_hash_for_update(self, token_hash: str) -> RefreshToken | None:
         """Locks the row, so two refreshes with the same token can't both succeed."""
-        return self.db.scalar(select(RefreshToken)
-                              .where(RefreshToken.token_hash == token_hash)
-                              .with_for_update())
+        return self.db.scalar(
+            select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
+        )
 
     def revoke_by_hash(self, token_hash: str, when: datetime) -> None:
-        self.db.execute(update(RefreshToken)
-                        .where(RefreshToken.token_hash == token_hash,
-                               RefreshToken.revoked_at.is_(None))
-                        .values(revoked_at=when))
+        self.db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.token_hash == token_hash, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=when)
+        )
 
     def revoke_all_for_user(self, user_id: uuid.UUID, when: datetime) -> None:
-        self.db.execute(update(RefreshToken)
-                        .where(RefreshToken.user_id == user_id,
-                               RefreshToken.revoked_at.is_(None))
-                        .values(revoked_at=when))
+        self.db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=when)
+        )

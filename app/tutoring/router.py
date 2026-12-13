@@ -18,6 +18,5 @@ def turn(req: TutorTurnRequest, tutor: Tutor = Depends(get_tutor)) -> TutorTurnR
         raise HTTPException(status_code=502, detail=str(exc))
     return TutorTurnResponse(
         reply=result.reply,
-        meta=TurnMeta(provider=tutor.provider_name, model=tutor.model,
-                      latency_s=result.latency_s),
+        meta=TurnMeta(provider=tutor.provider_name, model=tutor.model, latency_s=result.latency_s),
     )
