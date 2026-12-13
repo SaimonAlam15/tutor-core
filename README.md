@@ -49,6 +49,18 @@ Needs [uv](https://docs.astral.sh/uv/). Add a dependency with `uv add <package>`
 uv sync                                 # creates .venv and installs everything in uv.lock (dev tools too)
 ```
 
+### Formatting and linting
+
+[Ruff](https://docs.astral.sh/ruff/) formats and lints the code; its settings are in `pyproject.toml`.
+In VS Code or Cursor, install the recommended Ruff extension: files are formatted and their imports
+sorted on save (`.vscode/settings.json`). Unused imports are reported but never removed automatically.
+
+```bash
+uv run ruff format .                    # format the whole codebase
+uv run ruff check --fix .               # lint, and fix what can be fixed safely
+uv run ruff format --check . && uv run ruff check .   # check only (no changes), e.g. before a PR
+```
+
 ## Commands
 
 ```bash

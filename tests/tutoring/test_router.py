@@ -1,4 +1,5 @@
 """HTTP behaviour of /tutor/turn: status codes and response shape. Logic is in test_service.py."""
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,9 +14,9 @@ def make_client(provider: Provider) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_provider] = lambda: provider
     # don't read the developer's .env
-    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, tutor_provider="mock",
-                                                              verify_solutions=False,
-                                                              guard_hints=False)
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, tutor_provider="mock", verify_solutions=False, guard_hints=False
+    )
     return TestClient(app)
 
 
@@ -36,10 +37,17 @@ def test_turn_with_mock_provider():
     assert body["meta"]["provider"] == "mock"
 
 
-@pytest.mark.parametrize("change", [
-    {"grade": 5}, {"grade": 11}, {"step": "answer"}, {"subject": "physics"},
-    {"student_message": ""}, {"language": "French"},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"grade": 5},
+        {"grade": 11},
+        {"step": "answer"},
+        {"subject": "physics"},
+        {"student_message": ""},
+        {"language": "French"},
+    ],
+)
 def test_invalid_request_is_rejected(change):
     p = FixedProvider(reply())
     r = make_client(p).post("/tutor/turn", json={**BODY, **change})
@@ -47,10 +55,13 @@ def test_invalid_request_is_rejected(change):
     assert p.calls == []
 
 
-@pytest.mark.parametrize("provider", [
-    FixedProvider("not json at all"),
-    FixedProvider(error=RuntimeError("rate limited")),
-])
+@pytest.mark.parametrize(
+    "provider",
+    [
+        FixedProvider("not json at all"),
+        FixedProvider(error=RuntimeError("rate limited")),
+    ],
+)
 def test_model_failure_is_a_502_without_details(provider):
     r = make_client(provider).post("/tutor/turn", json=BODY)
     assert r.status_code == 502

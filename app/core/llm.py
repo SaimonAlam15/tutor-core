@@ -1,4 +1,5 @@
 """Model provider and tutor policy, created once per process. Tests override these."""
+
 from __future__ import annotations
 
 from functools import lru_cache
@@ -27,8 +28,9 @@ def _provider_for(name: str, model: str, api_key: str | None) -> Provider:
     return make_provider(name, model, api_key=api_key)
 
 
-def get_second_solver(provider: Provider = Depends(get_provider),
-                      settings: Settings = Depends(get_settings)) -> Provider | None:
+def get_second_solver(
+    provider: Provider = Depends(get_provider), settings: Settings = Depends(get_settings)
+) -> Provider | None:
     """The model that independently re-solves a question when SymPy can't check a solution."""
     if not settings.verify_solutions:
         return None

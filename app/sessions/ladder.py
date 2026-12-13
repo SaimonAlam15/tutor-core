@@ -2,6 +2,7 @@
 
 Pure functions on counters, so the rules are easy to read, test and tune (thresholds are settings).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,14 +10,15 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class LadderRules:
-    max_attempts: int = 3            # the last wrong attempt is followed by the worked solution
+    max_attempts: int = 3  # the last wrong attempt is followed by the worked solution
     solution_after_attempts: int = 2  # "show me the solution" unlocks after this many attempts...
-    solution_after_hints: int = 2     # ...or after one attempt and this many hints
+    solution_after_hints: int = 2  # ...or after one attempt and this many hints
 
 
 def can_request_solution(rules: LadderRules, attempts: int, hints: int) -> bool:
     return attempts >= rules.solution_after_attempts or (
-        attempts >= 1 and hints >= rules.solution_after_hints)
+        attempts >= 1 and hints >= rules.solution_after_hints
+    )
 
 
 def follow_up_after_wrong_answer(rules: LadderRules, attempts: int) -> str | None:

@@ -8,6 +8,7 @@ Kinds:
   inequality   e.g. "x < 8"
   line         a straight-line equation, e.g. "y = 2x - 1"
 """
+
 from __future__ import annotations
 
 import re
@@ -25,10 +26,27 @@ TRANSFORMS = standard_transformations + (implicit_multiplication_application, co
 X = Symbol("x")
 
 UNIT_PATTERNS = [
-    r"km\s*/\s*h", r"km/hr", r"m\s*/\s*s",
-    r"cm\s*\^\s*[23]", r"cm²", r"cm³", r"m\s*\^\s*[23]", r"m²",
-    r"\bkm\b", r"\bcm\b", r"\bmm\b", r"\bm\b", r"\bkg\b", r"\bg\b",
-    r"degrees?", r"°", r"\btk\b", r"৳", r"\bbdt\b", r"\btaka\b", r"\bunits?\b",
+    r"km\s*/\s*h",
+    r"km/hr",
+    r"m\s*/\s*s",
+    r"cm\s*\^\s*[23]",
+    r"cm²",
+    r"cm³",
+    r"m\s*\^\s*[23]",
+    r"m²",
+    r"\bkm\b",
+    r"\bcm\b",
+    r"\bmm\b",
+    r"\bm\b",
+    r"\bkg\b",
+    r"\bg\b",
+    r"degrees?",
+    r"°",
+    r"\btk\b",
+    r"৳",
+    r"\bbdt\b",
+    r"\btaka\b",
+    r"\bunits?\b",
 ]
 
 
@@ -54,7 +72,9 @@ def _strip_units(s: str) -> str:
     for pat in UNIT_PATTERNS:
         out = re.sub(pat, " ", out, flags=re.IGNORECASE)
     # any other trailing words after a value are a unit too: "48 sweets", "12 apples each"
-    out = re.sub(r"(?<=[\d)])\s+(?!pi\b)[a-z]+(?:\s+[a-z]+)*\s*$", "", out.strip(), flags=re.IGNORECASE)
+    out = re.sub(
+        r"(?<=[\d)])\s+(?!pi\b)[a-z]+(?:\s+[a-z]+)*\s*$", "", out.strip(), flags=re.IGNORECASE
+    )
     return out.strip()
 
 
@@ -100,8 +120,9 @@ def _assignments(s: str) -> dict:
     return out
 
 
-def check(given: str | None, expected, kind: str, tol: float = 0.0,
-          must_contain: list[str] | None = None) -> CheckResult:
+def check(
+    given: str | None, expected, kind: str, tol: float = 0.0, must_contain: list[str] | None = None
+) -> CheckResult:
     """expected may be a string (dataset answer) or a SymPy object/list/dict (verify result)."""
     if given is None or str(given).strip() == "":
         return CheckResult(False, "no answer given")
@@ -112,7 +133,11 @@ def check(given: str | None, expected, kind: str, tol: float = 0.0,
     try:
         if kind == "number":
             g = _parse(_strip_units(_rhs(raw)))
-            e = expected if not isinstance(expected, str) else _parse(_strip_units(_rhs(_clean(expected))))
+            e = (
+                expected
+                if not isinstance(expected, str)
+                else _parse(_strip_units(_rhs(_clean(expected))))
+            )
             return CheckResult(_close(g, e, tol), f"{g} vs {e}")
 
         if kind in ("expr", "line"):
@@ -146,7 +171,11 @@ def check(given: str | None, expected, kind: str, tol: float = 0.0,
 
         if kind == "inequality":
             g = sympify(raw.replace("=<", "<=").replace("=>", ">="), locals={"x": X})
-            e = expected if not isinstance(expected, str) else sympify(_clean(expected), locals={"x": X})
+            e = (
+                expected
+                if not isinstance(expected, str)
+                else sympify(_clean(expected), locals={"x": X})
+            )
             return CheckResult(g.as_set() == e.as_set(), f"{g} vs {e}")
 
     except Exception as exc:  # unparseable answer counts as wrong, with the reason

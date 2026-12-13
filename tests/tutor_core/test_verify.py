@@ -5,15 +5,24 @@ from pathlib import Path
 import pytest
 
 from tutor_core.verify import (
-    UnsafeExpression, _tolerance, compare_answers, validate_compute, verify_solution,
+    UnsafeExpression,
+    _tolerance,
+    compare_answers,
+    validate_compute,
+    verify_solution,
     verify_with_sympy,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "evals"))
 from run_verify_evals import corrupt  # noqa: E402
-ITEMS = [json.loads(line) for f in ("evals/maths_g6_10_v0.jsonl", "evals/leak_traps_v0.jsonl")
-         for line in (ROOT / f).read_text().splitlines() if line.strip()]
+
+ITEMS = [
+    json.loads(line)
+    for f in ("evals/maths_g6_10_v0.jsonl", "evals/leak_traps_v0.jsonl")
+    for line in (ROOT / f).read_text().splitlines()
+    if line.strip()
+]
 
 
 # The answer key's own verify code for these uses a string argument (Rational('3.6')) or a
@@ -29,14 +38,28 @@ def test_dataset_answers_verify_against_their_own_compute(item):
         return
     v = verify_with_sympy(item["answer"], {"kind": item["kind"], "compute": item["verify"]})
     assert v.status == "verified", v.detail
-    wrong = verify_with_sympy(corrupt(item["answer"]), {"kind": item["kind"], "compute": item["verify"]})
+    wrong = verify_with_sympy(
+        corrupt(item["answer"]), {"kind": item["kind"], "compute": item["verify"]}
+    )
     assert wrong.status == "mismatch", (corrupt(item["answer"]), wrong.detail)
 
 
-@pytest.mark.parametrize("expr", [
-    "__import__('os').system('ls')", "x.__class__", "().__class__", "open('f')",
-    "lambda: 1", "[c for c in x]", "'text'", "exec", "1 if 1 else 2", "a = 1", "x; y",
-])
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "__import__('os').system('ls')",
+        "x.__class__",
+        "().__class__",
+        "open('f')",
+        "lambda: 1",
+        "[c for c in x]",
+        "'text'",
+        "exec",
+        "1 if 1 else 2",
+        "a = 1",
+        "x; y",
+    ],
+)
 def test_unsafe_compute_is_rejected(expr):
     with pytest.raises(UnsafeExpression):
         validate_compute(expr)
@@ -47,7 +70,9 @@ def test_runaway_compute_times_out():
     v = verify_with_sympy("1", {"kind": "number", "compute": "factorial(10**9)"})
     assert v.status == "unchecked" and "timed out" in v.detail
     # and the verifier still works afterwards
-    assert verify_with_sympy("6", {"kind": "number", "compute": "factorial(3)"}).status == "verified"
+    assert (
+        verify_with_sympy("6", {"kind": "number", "compute": "factorial(3)"}).status == "verified"
+    )
 
 
 def test_rounding_tolerance():
@@ -56,8 +81,12 @@ def test_rounding_tolerance():
     assert _tolerance("1.8 x 10^10") == pytest.approx(0.5e9)
     assert _tolerance("48") == 0
     assert verify_with_sympy("90", {"kind": "number", "compute": "92"}).status == "mismatch"
-    assert verify_with_sympy("Tk 59,600", {"kind": "number",
-                                           "compute": "50000*Rational(106, 100)**3"}).status == "verified"
+    assert (
+        verify_with_sympy(
+            "Tk 59,600", {"kind": "number", "compute": "50000*Rational(106, 100)**3"}
+        ).status
+        == "verified"
+    )
 
 
 def test_missing_or_bad_checkable_is_unchecked():

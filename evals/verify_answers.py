@@ -3,6 +3,7 @@
 Run this whenever you add or edit questions:
     python evals/verify_answers.py evals/maths_g6_10_v0.jsonl
 """
+
 import json
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from sympy import *  # noqa: F401,F403  (verify snippets use SymPy names directl
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tutor_core.answer_check import check  # noqa: E402
 
-x, y, n, a = symbols("x y n a")
+x, y, n, a = sympy.symbols("x y n a")
 
 
 def main(path: str) -> int:

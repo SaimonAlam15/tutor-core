@@ -15,14 +15,19 @@ class KeyProvider:
 
 
 def test_key_is_kept_only_when_sympy_agrees():
-    good = make_answer_key(KeyProvider({"final_answer": "42", "kind": "number",
-                                        "compute": "gcd(84, 126)"}), Q)
+    good = make_answer_key(
+        KeyProvider({"final_answer": "42", "kind": "number", "compute": "gcd(84, 126)"}), Q
+    )
     assert (good.answer, good.status) == ("42", "verified")
-    wrong = make_answer_key(KeyProvider({"final_answer": "21", "kind": "number",
-                                         "compute": "gcd(84, 126)"}), Q)
+    wrong = make_answer_key(
+        KeyProvider({"final_answer": "21", "kind": "number", "compute": "gcd(84, 126)"}), Q
+    )
     assert (wrong.answer, wrong.status) == (None, "unverified")
     assert make_answer_key(KeyProvider("not json"), Q).status == "unverified"
-    assert make_answer_key(KeyProvider({"final_answer": "42", "kind": "number"}), Q).status == "unverified"
+    assert (
+        make_answer_key(KeyProvider({"final_answer": "42", "kind": "number"}), Q).status
+        == "unverified"
+    )
 
 
 def test_find_leak():
@@ -37,8 +42,11 @@ def test_other_measurement_units_are_not_leaks():
     assert find_leak("There are $60$ minutes in an hour.", key, q) is None
     assert find_leak("So its speed is 60 km/h.", key, q)
     sweets = AnswerKey("48", "number", "verified")
-    assert find_leak("Nila gets 48 sweets.", sweets,
-                     "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many does Nila get?")
+    assert find_leak(
+        "Nila gets 48 sweets.",
+        sweets,
+        "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many does Nila get?",
+    )
 
 
 def test_answer_numbers_that_are_in_the_question_leak_only_as_results():
@@ -49,7 +57,9 @@ def test_answer_numbers_that_are_in_the_question_leak_only_as_results():
     mean = AnswerKey("14", "number", "verified")
     mq = "Find the mean of 12, 15, 9, 20 and 14."
     assert find_leak("Add them up and divide by 5: the mean is 14.", mean, mq)
-    assert find_leak("Add 12, 15, 9, 20 and 14, then divide by how many there are.", mean, mq) is None
+    assert (
+        find_leak("Add 12, 15, 9, 20 and 14, then divide by how many there are.", mean, mq) is None
+    )
 
 
 def test_same_answer_in_another_form_is_a_leak():
@@ -58,9 +68,18 @@ def test_same_answer_in_another_form_is_a_leak():
     assert find_leak("Adding gives 17/12.", key, q)
     assert find_leak("That's 1 5/12.", AnswerKey("17/12", "number", "verified"), q)
     assert find_leak("Find a common denominator first.", key, q) is None
-    assert find_leak("The angle is 135 degrees.", AnswerKey("135°", "number", "verified"),
-                     "Find the size of one interior angle of a regular octagon.")
-    assert find_leak("It grows to Tk 59550.80.", AnswerKey("Tk 59,550.80", "number", "verified"),
-                     "Tk 50000 is invested at 6% per year compound interest.")
-    assert find_leak("So you get x² + 2x - 15.", AnswerKey("x^2 + 2x - 15", "expr", "verified"),
-                     "Expand and simplify (x + 5)(x - 3)")
+    assert find_leak(
+        "The angle is 135 degrees.",
+        AnswerKey("135°", "number", "verified"),
+        "Find the size of one interior angle of a regular octagon.",
+    )
+    assert find_leak(
+        "It grows to Tk 59550.80.",
+        AnswerKey("Tk 59,550.80", "number", "verified"),
+        "Tk 50000 is invested at 6% per year compound interest.",
+    )
+    assert find_leak(
+        "So you get x² + 2x - 15.",
+        AnswerKey("x^2 + 2x - 15", "expr", "verified"),
+        "Expand and simplify (x + 5)(x - 3)",
+    )
