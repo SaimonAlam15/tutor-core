@@ -37,5 +37,8 @@ ignore = ["B008"]  # FastAPI's Depends(...) in argument defaults is intended
 # report unused imports, but never delete them automatically (on save or with --fix)
 unfixable = ["F401"]
 
+[tool.ruff.lint.per-file-ignores]
+"evals/*" = ["E501"]  # long f-strings in the report tables
+
 [tool.ruff.lint.isort]
 known-first-party = ["app", "tutor_core", "tests"]

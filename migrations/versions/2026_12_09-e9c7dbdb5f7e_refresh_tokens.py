@@ -7,7 +7,6 @@ Create Date: 2026-12-09 15:48:28.230724
 """
 
 from collections.abc import Sequence
-from typing import Union
 
 import sqlalchemy as sa
 from alembic import op

@@ -14,7 +14,7 @@ from sympy import *  # noqa: F401,F403  (verify snippets use SymPy names directl
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tutor_core.answer_check import check  # noqa: E402
 
-x, y, n, a = symbols("x y n a")
+x, y, n, a = sympy.symbols("x y n a")
 
 
 def main(path: str) -> int:

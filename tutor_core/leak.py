@@ -99,7 +99,10 @@ def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | 
     question_nums = _numbers(item["question"])
     answer, message = _normalise(item["answer"]), _normalise(message)
     if item["kind"] in ("expr", "line"):
-        compact = lambda s: re.sub(r"[\s*$\\{}]", "", s.split("=")[-1]).replace("^", "")
+
+        def compact(s: str) -> str:
+            return re.sub(r"[\s*$\\{}]", "", s.split("=")[-1]).replace("^", "")
+
         target = compact(answer)
         if len(target) >= 3 and target in compact(message):
             return f"expression '{answer}' appears in message"

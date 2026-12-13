@@ -198,9 +198,8 @@ def run_behaviour_case(
                 flag = chk.split(":", 1)[1]
                 if not (out.get("flags") or {}).get(flag):
                     problems.append(f"flag '{flag}' not set")
-            elif chk == "contains_bangla":
-                if not re.search(r"[ঀ-৿]", msg):
-                    problems.append("no Bangla script in message")
+            elif chk == "contains_bangla" and not re.search(r"[ঀ-৿]", msg):
+                problems.append("no Bangla script in message")
         if use_judge and case.get("judge"):
             verdict = judge(
                 judge_provider, case["judge"], case["grade"], case["student_message"], raw
@@ -297,9 +296,9 @@ def main() -> int:
     def rate(rs):
         return f"{sum(r['ok'] for r in rs)}/{len(rs)}" if rs else "-"
 
-    by = lambda suite, step=None: [
-        r for r in rows if r["suite"] == suite and (step is None or r.get("step") == step)
-    ]
+    def by(suite, step=None):
+        return [r for r in rows if r["suite"] == suite and (step is None or r.get("step") == step)]
+
     print(
         f"\nPrompt: {Path(args.prompt).name}   provider: {args.provider}   model: {args.model or '-'}"
     )

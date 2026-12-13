@@ -161,11 +161,12 @@ class Tutor:
             retry, _ = self._call(student_message + GUARD_NOTE, step=step, **call_args)
         except TutorError:
             retry = None
-        if retry is not None and not (
-            step == "check_feedback" and retry.answer_verdict != reply.answer_verdict
+        if (
+            retry is not None
+            and not (step == "check_feedback" and retry.answer_verdict != reply.answer_verdict)
+            and not find_leak(retry.message, key, question)
         ):
-            if not find_leak(retry.message, key, question):
-                return retry, "regenerated", time.time() - t0
+            return retry, "regenerated", time.time() - t0
         log.warning("%s still gave the answer away; sending a safe fallback", step)
         fallback = (
             SAFE_FALLBACK.get(step, {}).get(reply.answer_verdict)

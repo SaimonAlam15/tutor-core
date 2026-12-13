@@ -77,7 +77,9 @@ def login(
     password: str = PASSWORD,
     native: bool = False,
 ) -> dict:
-    """Signs in and returns the JSON body. For web clients the refresh cookie lands in client.cookies."""
+    """Signs in and returns the JSON body.
+
+    For web clients the refresh cookie lands in client.cookies."""
     body = {"login": login, "password": password, "client": "native" if native else "web"}
     r = client.post("/auth/login", json=body)
     assert r.status_code == 200, r.text

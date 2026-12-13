@@ -28,7 +28,9 @@ def _set_refresh_cookie(response: Response, raw: str, settings: Settings) -> Non
 def _tokens(
     response: Response, access: str, raw: str, settings: Settings, native: bool
 ) -> TokenResponse:
-    """The PWA gets the refresh token only as an httpOnly cookie; native apps also get it in the body."""
+    """The PWA gets the refresh token only as an httpOnly cookie.
+
+    Native apps also get it in the body."""
     _set_refresh_cookie(response, raw, settings)
     return TokenResponse(
         access_token=access,

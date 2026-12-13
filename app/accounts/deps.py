@@ -48,7 +48,7 @@ def get_current_user(
         claims = decode_access_token(creds.credentials, settings)
         user = users.get(uuid.UUID(claims["sub"]))
     except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise _unauthorized()
+        raise _unauthorized() from None
     if user is None:
         raise _unauthorized()
     return user

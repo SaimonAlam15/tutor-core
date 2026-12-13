@@ -1,4 +1,6 @@
-"""Database access for accounts. Repositories flush but never commit: the service owns the transaction."""
+"""Database access for accounts.
+
+Repositories flush but never commit: the service owns the transaction."""
 
 from __future__ import annotations
 

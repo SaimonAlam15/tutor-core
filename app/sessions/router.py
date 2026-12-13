@@ -27,7 +27,7 @@ def start(
     try:
         qs = service.start_session(db, tutor, data)
     except TutorError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return service.to_detail(qs, rules)
 
 
@@ -40,7 +40,7 @@ def get(
     try:
         return service.to_detail(service.get_session(db, session_id), rules)
     except service.SessionNotFound:
-        raise HTTPException(status_code=404, detail="session not found")
+        raise HTTPException(status_code=404, detail="session not found") from None
 
 
 @router.post("/{session_id}/actions", response_model=ActionResponse)
@@ -56,11 +56,11 @@ def act(
     try:
         qs, turns = service.take_action(db, tutor, rules, session_id, action)
     except service.SessionNotFound:
-        raise HTTPException(status_code=404, detail="session not found")
+        raise HTTPException(status_code=404, detail="session not found") from None
     except service.ActionNotAllowed as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except TutorError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return ActionResponse(
         session=service.to_summary(qs, rules), turns=[TurnView.model_validate(t) for t in turns]
     )
