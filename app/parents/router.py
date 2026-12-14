@@ -4,16 +4,32 @@ from collections.abc import Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from ..accounts.deps import get_current_user
 from ..accounts.http import token_response
+from ..accounts.models import User
 from ..accounts.schemas import TokenResponse
 from ..accounts.service import LoginTaken
 from ..core.config import Settings, get_settings
 from ..students.models import Student
 from ..students.schemas import StudentAccountCreate, StudentProfile
-from .deps import get_current_parent, get_parent_service
+from .deps import get_current_parent, get_invite_service, get_parent_service
 from .models import Parent
-from .schemas import ParentProfile, ParentRegisterRequest, ParentUpdate
-from .service import ParentService
+from .schemas import (
+    InviteAccepted,
+    InviteCreated,
+    InvitePreview,
+    ParentProfile,
+    ParentRegisterRequest,
+    ParentUpdate,
+)
+from .service import (
+    AlreadyLinked,
+    InviteGone,
+    InviteNotFound,
+    InviteService,
+    InviteWrongRole,
+    ParentService,
+)
 
 router = APIRouter(prefix="/parents", tags=["parents"])
 
@@ -78,3 +94,63 @@ def children(
     parents: ParentService = Depends(get_parent_service),
 ) -> Sequence[Student]:
     return parents.children(parent)
+
+
+# Invite links live here because only parents/ may import both students and accounts.
+invites_router = APIRouter(prefix="/invites", tags=["invites"])
+
+
+@invites_router.post("", response_model=InviteCreated, status_code=status.HTTP_201_CREATED)
+def create_invite(
+    user: User = Depends(get_current_user),
+    invites: InviteService = Depends(get_invite_service),
+) -> InviteCreated:
+    """A parent invites a student, or a student invites a parent. Share the token as a link."""
+    try:
+        return invites.create(user)
+    except InviteNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+
+@invites_router.get(
+    "/{token}",
+    response_model=InvitePreview,
+    responses={404: {"description": "Unknown invite"}, 410: {"description": "Expired or used"}},
+)
+def preview_invite(
+    token: str, invites: InviteService = Depends(get_invite_service)
+) -> InvitePreview:
+    """Who sent the invite. No sign-in needed, so the page can show it before sign-in."""
+    try:
+        return invites.preview(token)
+    except InviteNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except InviteGone as exc:
+        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
+
+
+@invites_router.post(
+    "/{token}/accept",
+    response_model=InviteAccepted,
+    responses={
+        403: {"description": "Signed in with the wrong role"},
+        404: {"description": "Unknown invite"},
+        409: {"description": "Already linked"},
+        410: {"description": "Expired or used"},
+    },
+)
+def accept_invite(
+    token: str,
+    user: User = Depends(get_current_user),
+    invites: InviteService = Depends(get_invite_service),
+) -> InviteAccepted:
+    try:
+        return invites.accept(user, token)
+    except InviteNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except InviteGone as exc:
+        raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
+    except InviteWrongRole as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    except AlreadyLinked as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

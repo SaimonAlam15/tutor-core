@@ -8,12 +8,14 @@ from sqlalchemy.orm import Session
 from ..accounts.deps import get_auth_service, require_role
 from ..accounts.models import Role, User
 from ..accounts.service import AuthService
+from ..core.config import Settings, get_settings
 from ..core.db import get_db
-from ..students.deps import get_student_service
+from ..students.deps import get_student_repo, get_student_service
+from ..students.repository import StudentRepository
 from ..students.service import StudentService
 from .models import Parent
-from .repository import ParentRepository
-from .service import ParentService
+from .repository import InviteRepository, ParentRepository
+from .service import InviteService, ParentService
 
 
 def get_parent_repo(db: Session = Depends(get_db)) -> ParentRepository:
@@ -38,3 +40,12 @@ def get_current_parent(
     if parent is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "parent profile not found")
     return parent
+
+
+def get_invite_service(
+    db: Session = Depends(get_db),
+    parents: ParentRepository = Depends(get_parent_repo),
+    students: StudentRepository = Depends(get_student_repo),
+    settings: Settings = Depends(get_settings),
+) -> InviteService:
+    return InviteService(db, InviteRepository(db), parents, students, settings)

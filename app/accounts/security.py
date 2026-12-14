@@ -43,11 +43,16 @@ def decode_access_token(token: str, settings: Settings) -> dict:
     return claims
 
 
-def new_refresh_token() -> tuple[str, str]:
-    """Returns (raw token for the client, hash to store)."""
+def new_opaque_token() -> tuple[str, str]:
+    """A random token: returns (raw token for the client, SHA-256 hash to store)."""
     raw = secrets.token_urlsafe(32)
-    return raw, hash_refresh_token(raw)
+    return raw, hash_token(raw)
 
 
-def hash_refresh_token(raw: str) -> str:
+def hash_token(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+# refresh tokens are opaque tokens; the names say where they're used
+new_refresh_token = new_opaque_token
+hash_refresh_token = hash_token
