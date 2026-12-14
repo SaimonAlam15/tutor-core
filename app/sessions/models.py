@@ -111,3 +111,4 @@ class SafetyFlag(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
     turn: Mapped[SessionTurn] = relationship()
+    session: Mapped[QuestionSession] = relationship()

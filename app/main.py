@@ -4,7 +4,9 @@ from fastapi import FastAPI
 
 from . import models  # noqa: F401  (register every table before the first query)
 from .accounts.router import router as accounts_router
+from .parents.router import router as parents_router
 from .sessions.router import router as sessions_router
+from .students.router import router as students_router
 from .tutoring.router import router as tutoring_router
 
 
@@ -18,6 +20,8 @@ def create_app() -> FastAPI:
     app.include_router(accounts_router)
     app.include_router(tutoring_router)
     app.include_router(sessions_router)
+    app.include_router(students_router)
+    app.include_router(parents_router)
     return app
 
 

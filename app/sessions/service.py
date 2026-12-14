@@ -6,13 +6,15 @@ from __future__ import annotations
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, object_session
 
 from tutor_core.guard import AnswerKey
 
+from ..students.models import Student
 from ..tutoring.service import TurnResult, Tutor, TutorError
 from .ladder import LadderRules, can_request_solution, follow_up_after_wrong_answer
-from .models import QuestionSession, SessionTurn
+from .models import QuestionSession, SafetyFlag, SessionTurn
 from .schemas import ActionRequest, SessionDetail, SessionSummary, StartSessionRequest, TurnView
 
 
@@ -24,13 +26,17 @@ class ActionNotAllowed(Exception):
     """The ladder doesn't allow this action now. The message is safe to show the client."""
 
 
-def start_session(db: Session, tutor: Tutor, data: StartSessionRequest) -> QuestionSession:
+def start_session(
+    db: Session, tutor: Tutor, student: Student, data: StartSessionRequest
+) -> QuestionSession:
+    # a copy of the profile, so old sessions keep the grade they were asked at
     qs = QuestionSession(
+        student_id=student.id,
         subject=data.subject,
-        grade=data.grade,
+        grade=student.grade,
         question=data.question,
-        language=data.language,
-        interests=data.interests,
+        language=student.language,
+        interests=student.interests,
         status="open",
         attempts_used=0,
         hints_given=0,
@@ -56,21 +62,38 @@ def start_session(db: Session, tutor: Tutor, data: StartSessionRequest) -> Quest
     return qs
 
 
-def get_session(db: Session, session_id: uuid.UUID) -> QuestionSession:
+def get_session(db: Session, session_id: uuid.UUID, student: Student) -> QuestionSession:
+    """Another student's session is "not found" too, so ids can't be probed."""
     qs = db.get(QuestionSession, session_id)
-    if qs is None:
+    if qs is None or qs.student_id != student.id:
         raise SessionNotFound(session_id)
     return qs
 
 
+def list_sessions(db: Session, student: Student) -> list[QuestionSession]:
+    """The student's own sessions, newest first."""
+    return list(
+        db.scalars(
+            select(QuestionSession)
+            .where(QuestionSession.student_id == student.id)
+            .order_by(QuestionSession.created_at.desc(), QuestionSession.id)
+        )
+    )
+
+
 def take_action(
-    db: Session, tutor: Tutor, rules: LadderRules, session_id: uuid.UUID, action: ActionRequest
+    db: Session,
+    tutor: Tutor,
+    rules: LadderRules,
+    student: Student,
+    session_id: uuid.UUID,
+    action: ActionRequest,
 ) -> tuple[QuestionSession, list[SessionTurn]]:
     """Runs the tutor step(s) for one student action. Commits only at the end: if a model call
     fails, the request's database session closes uncommitted, nothing is saved, and the student
     can simply retry. The row lock stops two actions racing on one session."""
     qs = db.get(QuestionSession, session_id, with_for_update=True)
-    if qs is None:
+    if qs is None or qs.student_id != student.id:
         raise SessionNotFound(session_id)
     if action.type != "explain" and qs.status != "open":
         raise ActionNotAllowed(f"this question is finished ({qs.status}); start a new session")
@@ -217,6 +240,11 @@ def _run(
         guard=result.guard,
     )
     qs.turns.append(turn)
+    if result.reply.flags.safety_concern:
+        # saved in the same commit as the turn, for a human to review
+        object_session(qs).add(
+            SafetyFlag(turn=turn, session=qs, student_id=qs.student_id, student_input=student_input)
+        )
     return turn
 
 

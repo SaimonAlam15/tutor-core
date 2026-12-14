@@ -5,7 +5,6 @@ from tests.fakes import FixedProvider, ScriptedProvider, reply
 
 START = {
     "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?",
-    "grade": 6,
 }
 
 
@@ -118,6 +117,7 @@ def test_failed_model_call_saves_nothing(client_for):
     client = client_for(ScriptedProvider())
     sid = start(client)["id"]
     broken = client_for(FixedProvider(error=RuntimeError("timeout")))
+    broken.headers["Authorization"] = client.headers["Authorization"]  # same student
     assert act(broken, sid, "hint").status_code == 502
     s = client.get(f"/sessions/{sid}").json()
     assert s["hints_given"] == 0 and len(s["turns"]) == 1
@@ -138,7 +138,7 @@ def test_bad_requests(client_for):
     assert act(client, sid, "cheat").status_code == 422
     assert act(client, str(uuid.uuid4()), "hint").status_code == 404
     assert client.get(f"/sessions/{uuid.uuid4()}").status_code == 404
-    assert client.post("/sessions", json={**START, "grade": 12}).status_code == 422
+    assert client.post("/sessions", json={**START, "question": ""}).status_code == 422
 
 
 def test_auto_hint_sees_the_attempt_and_feedback_it_follows(client_for):
@@ -206,7 +206,7 @@ def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
         "verify": "Rational(15, 100) * 240",
     }
     client = client_for(MockProvider({"m6-03": item}), guard_hints=True)
-    r = client.post("/sessions", json={"question": item["question"], "grade": 6})
+    r = client.post("/sessions", json={"question": item["question"]})
     assert "answer_key" not in r.text  # never exposed
     assert "36" not in _tutor_text(
         r.json()
