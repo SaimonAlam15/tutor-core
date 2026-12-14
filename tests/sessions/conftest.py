@@ -1,5 +1,7 @@
 """Session API fixtures. The database fixtures (engine, db_factory) are in tests/conftest.py."""
 
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,11 +13,28 @@ from tests.conftest import db_override
 from tests.fakes import ScriptedProvider
 
 
+def sign_in_new_student(client: TestClient, **profile) -> dict:
+    """Registers a fresh student (grade 6 unless given) and returns their auth header."""
+    body = {
+        "display_name": "Test student",
+        "grade": 6,
+        "board": "cambridge",
+        "username": f"s_{uuid.uuid4().hex[:12]}",
+        "password": "correct-horse-battery",
+        "client": "native",
+        **profile,
+    }
+    r = client.post("/students/register", json=body)
+    assert r.status_code == 201, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
 @pytest.fixture
 def client_for(db_factory):
-    """client_for(provider, **settings) -> TestClient wired to the test database."""
+    """client_for(provider, student=None, **settings) -> TestClient on the test database,
+    signed in as a new student. `student` overrides profile fields, e.g. {"grade": 9}."""
 
-    def make(provider=None, **settings):
+    def make(provider=None, student: dict | None = None, **settings):
         app = create_app()
         app.dependency_overrides[get_db] = db_override(db_factory)
         app.dependency_overrides[get_provider] = lambda: provider or ScriptedProvider()
@@ -24,6 +43,8 @@ def client_for(db_factory):
         app.dependency_overrides[get_settings] = lambda: Settings(
             _env_file=None, tutor_provider="mock", **settings
         )
-        return TestClient(app)
+        client = TestClient(app)
+        client.headers.update(sign_in_new_student(client, **(student or {})))
+        return client
 
     return make

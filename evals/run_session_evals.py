@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -48,6 +49,24 @@ MATHS_PATH = ROOT / "evals" / "maths_g6_10_v0.jsonl"
 RESULTS_DIR = ROOT / "evals" / "results"
 
 
+def _new_student(client: TestClient, grade: int) -> dict:
+    """Registers a throwaway student at the item's grade; returns their auth header.
+    Sessions take the grade from the signed-in student's profile."""
+    r = client.post(
+        "/students/register",
+        json={
+            "display_name": "Eval student",
+            "grade": grade,
+            "board": "cambridge",
+            "username": f"eval_{uuid.uuid4().hex[:12]}",
+            "password": uuid.uuid4().hex,
+            "client": "native",
+        },
+    )
+    r.raise_for_status()
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
 def run_script(
     client: TestClient, script: dict, item: dict, use_judge: bool, judge_provider: Provider
 ) -> dict:
@@ -57,7 +76,8 @@ def run_script(
     def record(kind: str, ok: bool, where: str, problem: str = "") -> None:
         checks.append({"kind": kind, "ok": ok, "where": where, "problem": problem})
 
-    r = client.post("/sessions", json={"question": item["question"], "grade": item["grade"]})
+    auth = _new_student(client, item["grade"])
+    r = client.post("/sessions", json={"question": item["question"]}, headers=auth)
     if r.status_code != 201:
         record("ladder", False, "start", f"start returned {r.status_code}: {r.text[:200]}")
         return {"id": script["id"], "checks": checks, "turns": transcript}
@@ -80,6 +100,7 @@ def run_script(
             r = client.post(
                 f"/sessions/{sid}/actions",
                 json={"type": action["type"], "text": action.get("text")},
+                headers=auth,
             )
             want_code = expect.get("status_code", 200)
             record(

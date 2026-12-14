@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from ..core.config import Settings
-from .models import RefreshToken, User
+from .models import RefreshToken, Role, User
 from .repository import RefreshTokenRepository, UserRepository
 from .security import (
     create_access_token,
@@ -24,6 +24,12 @@ _DUMMY_HASH = hash_password("not-a-real-password")
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+class LoginTaken(Exception):
+    def __init__(self, login: str) -> None:
+        self.login = login
+        super().__init__(f"{login} is already registered.")
 
 
 class AuthService:
@@ -74,3 +80,16 @@ class AuthService:
     def logout(self, raw: str) -> None:
         self.tokens.revoke_by_hash(hash_refresh_token(raw), _now())
         self.db.commit()
+
+    def create_user(
+        self, *, email: str | None, username: str | None, password: str, role: Role
+    ) -> User:
+        """Adds a user (flush only). The caller commits together with the profile."""
+        email = email.strip().lower() if email else None
+        username = username.strip().lower() if username else None
+        for login in filter(None, (email, username)):
+            if self.users.get_by_login(login) is not None:
+                raise LoginTaken(login)
+        return self.users.add(
+            User(email=email, username=username, password_hash=hash_password(password), role=role)
+        )

@@ -6,18 +6,17 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..tutoring.schemas import Language, Step, Subject, TutorReply
+from ..tutoring.schemas import Step, Subject, TutorReply
 
 Status = Literal["open", "solved", "solution_shown"]
 ActionType = Literal["hint", "answer", "solution", "explain"]
 
 
 class StartSessionRequest(BaseModel):
+    """Grade, language and interests come from the signed-in student's profile."""
+
     question: str = Field(min_length=1, max_length=4000)
-    grade: int = Field(ge=6, le=10)
     subject: Subject = "maths"
-    language: Language = "English"
-    interests: str = Field(default="football, music", max_length=200)
 
 
 class ActionRequest(BaseModel):
