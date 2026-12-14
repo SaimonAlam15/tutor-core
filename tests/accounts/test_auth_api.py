@@ -1,4 +1,5 @@
 """Sign-in over HTTP on the test database: login, refresh, logout, current user."""
+
 import hashlib
 from datetime import UTC, datetime, timedelta
 
@@ -20,6 +21,7 @@ def _cleared(response) -> bool:
 
 
 # --- login ---------------------------------------------------------------------------
+
 
 def test_email_login_ignores_case_and_spaces(client, make_user):
     make_user(email="ali@example.com")
@@ -60,10 +62,12 @@ def test_native_login_returns_refresh_token_in_body(client, make_user):
 def test_wrong_password_and_unknown_user_look_the_same(client, make_user):
     make_user(email="ali@example.com")
 
-    wrong_password = client.post("/auth/login",
-                                 json={"login": "ali@example.com", "password": "nope"})
-    unknown_user = client.post("/auth/login",
-                               json={"login": "nobody@example.com", "password": PASSWORD})
+    wrong_password = client.post(
+        "/auth/login", json={"login": "ali@example.com", "password": "nope"}
+    )
+    unknown_user = client.post(
+        "/auth/login", json={"login": "nobody@example.com", "password": PASSWORD}
+    )
 
     assert wrong_password.status_code == unknown_user.status_code == 401
     assert wrong_password.json() == unknown_user.json()
@@ -80,6 +84,7 @@ def test_database_stores_only_the_refresh_token_hash(client, make_user, db_facto
 
 
 # --- refresh -------------------------------------------------------------------------
+
 
 def test_refresh_with_cookie_rotates_the_token(client, make_user):
     make_user()
@@ -156,6 +161,7 @@ def test_refresh_without_any_token_is_rejected_and_clears_cookie(client):
 
 # --- logout --------------------------------------------------------------------------
 
+
 def test_logout_revokes_the_token_and_clears_cookie(client, make_user):
     make_user()
     login(client)
@@ -170,6 +176,7 @@ def test_logout_revokes_the_token_and_clears_cookie(client, make_user):
 
 # --- current user and roles ----------------------------------------------------------
 
+
 def test_current_user_from_valid_access_token(client, make_user):
     user = make_user(role=Role.PARENT)
     access = login(client)["access_token"]
@@ -183,7 +190,8 @@ def test_current_user_from_valid_access_token(client, make_user):
 def test_missing_garbled_or_expired_access_token_is_rejected(client, make_user, settings):
     user = make_user()
     expired = create_access_token(
-        user.id, user.role, settings.model_copy(update={"access_token_minutes": -1}))
+        user.id, user.role, settings.model_copy(update={"access_token_minutes": -1})
+    )
 
     for headers in ({}, _bearer("not.a.token"), _bearer(expired)):
         r = client.get("/test/me", headers=headers)

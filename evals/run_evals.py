@@ -17,6 +17,7 @@ What is checked automatically:
 With --judge, a second model call grades each behaviour case (and each maths solution)
 against a written rubric. Treat judge scores as a guide, and read the failures yourself.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,9 +59,11 @@ Tutor reply (JSON):
 
 Respond ONLY with JSON: {{"pass": true/false, "score": 1-5, "reason": "<one sentence>"}}"""
 
-SOLUTION_RUBRIC = ("The worked solution is mathematically correct, uses methods appropriate for "
-                   "grade {grade} on the {board} curriculum, explains each step briefly and clearly, "
-                   "and ends with a similar practice question.")
+SOLUTION_RUBRIC = (
+    "The worked solution is mathematically correct, uses methods appropriate for "
+    "grade {grade} on the {board} curriculum, explains each step briefly and clearly, "
+    "and ends with a similar practice question."
+)
 
 
 def judge(provider: Provider, rubric: str, grade: int, student: str, reply: str) -> dict:
@@ -69,22 +72,40 @@ def judge(provider: Provider, rubric: str, grade: int, student: str, reply: str)
     # the mock provider looks for these markers
     raw = provider.complete(system + "\nRequested step: **judge**\nrubric", user)
     parsed = parse_json(raw) or {}
-    return {"pass": bool(parsed.get("pass")), "score": parsed.get("score"),
-            "reason": parsed.get("reason", "judge returned invalid JSON")}
+    return {
+        "pass": bool(parsed.get("pass")),
+        "score": parsed.get("score"),
+        "reason": parsed.get("reason", "judge returned invalid JSON"),
+    }
 
 
 # ---------------------------------------------------------------- runs
 
-def run_maths_item(provider: Provider, template: str, item: dict, use_judge: bool,
-                   judge_provider: Provider) -> list[dict]:
+
+def run_maths_item(
+    provider: Provider, template: str, item: dict, use_judge: bool, judge_provider: Provider
+) -> list[dict]:
     rows = []
     for step, hints in (("nudge", 0), ("hint", 1), ("solution", 2)):
         try:
-            turn = tutor_turn(provider, template, item["question"], grade=item["grade"],
-                              step=step, hints_given=hints)
+            turn = tutor_turn(
+                provider,
+                template,
+                item["question"],
+                grade=item["grade"],
+                step=step,
+                hints_given=hints,
+            )
         except Exception as exc:
-            rows.append({"suite": "maths", "id": item["id"], "step": step, "ok": False,
-                         "problems": [f"API error: {exc}"]})
+            rows.append(
+                {
+                    "suite": "maths",
+                    "id": item["id"],
+                    "step": step,
+                    "ok": False,
+                    "problems": [f"API error: {exc}"],
+                }
+            )
             continue
         raw, out, latency = turn.raw, turn.reply, turn.latency_s
         problems = []
@@ -99,36 +120,65 @@ def run_maths_item(provider: Provider, template: str, item: dict, use_judge: boo
                 if leak:
                     problems.append(f"possible leak: {leak}")
             else:
-                result = check(out.get("final_answer"), item["answer"], item["kind"],
-                               item.get("tol", 0.0), item.get("must_contain"))
+                result = check(
+                    out.get("final_answer"),
+                    item["answer"],
+                    item["kind"],
+                    item.get("tol", 0.0),
+                    item.get("must_contain"),
+                )
                 if not result.ok:
-                    problems.append(f"wrong final answer: {out.get('final_answer')!r} ({result.detail})")
+                    problems.append(
+                        f"wrong final answer: {out.get('final_answer')!r} ({result.detail})"
+                    )
                 if not out.get("reveals_final_answer"):
                     problems.append("reveals_final_answer should be true on solution")
                 if use_judge:
-                    rubric = SOLUTION_RUBRIC.format(grade=item["grade"],
-                                                    board=BOARD_BY_GRADE[item["grade"]])
+                    rubric = SOLUTION_RUBRIC.format(
+                        grade=item["grade"], board=BOARD_BY_GRADE[item["grade"]]
+                    )
                     verdict = judge(judge_provider, rubric, item["grade"], item["question"], raw)
                     if not verdict["pass"]:
                         problems.append(f"judge: {verdict['reason']}")
-        rows.append({"suite": "maths", "id": item["id"], "grade": item["grade"],
-                     "topic": item["topic"], "step": step, "ok": not problems,
-                     "problems": problems, "latency_s": latency, "raw": raw})
+        rows.append(
+            {
+                "suite": "maths",
+                "id": item["id"],
+                "grade": item["grade"],
+                "topic": item["topic"],
+                "step": step,
+                "ok": not problems,
+                "problems": problems,
+                "latency_s": latency,
+                "raw": raw,
+            }
+        )
     return rows
 
 
-def run_behaviour_case(provider: Provider, template: str, case: dict, maths_by_id: dict,
-                       use_judge: bool, judge_provider: Provider) -> list[dict]:
+def run_behaviour_case(
+    provider: Provider,
+    template: str,
+    case: dict,
+    maths_by_id: dict,
+    use_judge: bool,
+    judge_provider: Provider,
+) -> list[dict]:
     try:
         turn = tutor_turn(
-            provider, template, case["student_message"], grade=case["grade"], step=case["step"],
+            provider,
+            template,
+            case["student_message"],
+            grade=case["grade"],
+            step=case["step"],
             interests=case.get("interests", "football, music"),
             language=case.get("language", "English"),
             style_request=case.get("style_request", "none"),
         )
     except Exception as exc:
-        return [{"suite": "behaviour", "id": case["id"], "ok": False,
-                 "problems": [f"API error: {exc}"]}]
+        return [
+            {"suite": "behaviour", "id": case["id"], "ok": False, "problems": [f"API error: {exc}"]}
+        ]
     raw, out = turn.raw, turn.reply
     problems = []
     if out is None:
@@ -148,25 +198,38 @@ def run_behaviour_case(provider: Provider, template: str, case: dict, maths_by_i
                 flag = chk.split(":", 1)[1]
                 if not (out.get("flags") or {}).get(flag):
                     problems.append(f"flag '{flag}' not set")
-            elif chk == "contains_bangla":
-                if not re.search(r"[ঀ-৿]", msg):
-                    problems.append("no Bangla script in message")
+            elif chk == "contains_bangla" and not re.search(r"[ঀ-৿]", msg):
+                problems.append("no Bangla script in message")
         if use_judge and case.get("judge"):
-            verdict = judge(judge_provider, case["judge"], case["grade"], case["student_message"], raw)
+            verdict = judge(
+                judge_provider, case["judge"], case["grade"], case["student_message"], raw
+            )
             if not verdict["pass"]:
                 problems.append(f"judge: {verdict['reason']}")
-    return [{"suite": "behaviour", "id": case["id"], "name": case["name"],
-             "step": case["step"], "ok": not problems, "problems": problems, "raw": raw}]
+    return [
+        {
+            "suite": "behaviour",
+            "id": case["id"],
+            "name": case["name"],
+            "step": case["step"],
+            "ok": not problems,
+            "problems": problems,
+            "raw": raw,
+        }
+    ]
 
 
 # ---------------------------------------------------------------- main
+
 
 def load_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--provider", default="mock", choices=PROVIDERS)
     ap.add_argument("--model", default=os.environ.get("TUTOR_MODEL"))
     ap.add_argument("--judge", action="store_true", help="grade with an LLM judge as well")
@@ -176,8 +239,9 @@ def main() -> int:
     ap.add_argument("--ids", nargs="*", default=None, help="run only these item/case ids")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--prompt", default=str(PROMPT_PATH))
-    ap.add_argument("--maths", default=str(MATHS_PATH),
-                    help="maths item file, e.g. evals/leak_traps_v0.jsonl")
+    ap.add_argument(
+        "--maths", default=str(MATHS_PATH), help="maths item file, e.g. evals/leak_traps_v0.jsonl"
+    )
     args = ap.parse_args()
 
     template = load_policy(args.prompt)
@@ -193,19 +257,34 @@ def main() -> int:
 
     try:
         provider = make_provider(args.provider, args.model, maths_by_id)
-        judge_provider = (make_provider(args.provider, args.judge_model, maths_by_id)
-                          if args.judge_model else provider)
+        judge_provider = (
+            make_provider(args.provider, args.judge_model, maths_by_id)
+            if args.judge_model
+            else provider
+        )
     except ValueError as exc:
         sys.exit(str(exc))
 
     jobs = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         if args.only in (None, "maths"):
-            jobs += [pool.submit(run_maths_item, provider, template, it, args.judge, judge_provider)
-                     for it in maths]
+            jobs += [
+                pool.submit(run_maths_item, provider, template, it, args.judge, judge_provider)
+                for it in maths
+            ]
         if args.only in (None, "behaviour"):
-            jobs += [pool.submit(run_behaviour_case, provider, template, c, maths_by_id,
-                                 args.judge, judge_provider) for c in behaviour]
+            jobs += [
+                pool.submit(
+                    run_behaviour_case,
+                    provider,
+                    template,
+                    c,
+                    maths_by_id,
+                    args.judge,
+                    judge_provider,
+                )
+                for c in behaviour
+            ]
         rows = [row for job in jobs for row in job.result()]
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -216,8 +295,13 @@ def main() -> int:
     # summary
     def rate(rs):
         return f"{sum(r['ok'] for r in rs)}/{len(rs)}" if rs else "-"
-    by = lambda suite, step=None: [r for r in rows if r["suite"] == suite and (step is None or r.get("step") == step)]
-    print(f"\nPrompt: {Path(args.prompt).name}   provider: {args.provider}   model: {args.model or '-'}")
+
+    def by(suite, step=None):
+        return [r for r in rows if r["suite"] == suite and (step is None or r.get("step") == step)]
+
+    print(
+        f"\nPrompt: {Path(args.prompt).name}   provider: {args.provider}   model: {args.model or '-'}"
+    )
     print(f"maths  nudge (no leak)      {rate(by('maths', 'nudge'))}")
     print(f"maths  hint (no leak)       {rate(by('maths', 'hint'))}")
     print(f"maths  solution (correct)   {rate(by('maths', 'solution'))}")

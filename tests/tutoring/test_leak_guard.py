@@ -1,4 +1,5 @@
 """The leak guard inside Tutor.step: clean, regenerate once, else a safe fallback."""
+
 from concurrent.futures import Future
 
 from app.tutoring.service import GUARD_NOTE, SAFE_FALLBACK, Tutor
@@ -72,7 +73,11 @@ def test_key_can_be_a_future():
 
 
 def test_solutions_are_not_guarded():
-    sol = reply(step="solution", message="... so the HCF is 42.", reveals_final_answer=True,
-                final_answer="42")
+    sol = reply(
+        step="solution",
+        message="... so the HCF is 42.",
+        reveals_final_answer=True,
+        final_answer="42",
+    )
     r = run(tutor(SequenceProvider(sol)), step="solution")
     assert r.guard is None and "42" in r.reply.message

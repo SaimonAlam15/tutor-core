@@ -1,4 +1,5 @@
 """Tutoring logic, independent of HTTP: run one tutor turn and enforce the app's rules on it."""
+
 from __future__ import annotations
 
 import logging
@@ -8,8 +9,8 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
-from tutor_core.providers import Provider
 from tutor_core.guard import AnswerKey, find_leak, make_answer_key
+from tutor_core.providers import Provider
 from tutor_core.tutor import tutor_turn
 from tutor_core.verify import verify_solution
 
@@ -30,26 +31,37 @@ class TurnResult:
     guard: str | None = None
 
 
-CAUTION = ("**Heads up:** my automatic check didn't agree with this final answer, so please "
-           "double-check it with your teacher.\n\n")
+CAUTION = (
+    "**Heads up:** my automatic check didn't agree with this final answer, so please "
+    "double-check it with your teacher.\n\n"
+)
 GUARDED_STEPS = ("nudge", "hint", "check_feedback", "concept_explain", "explain_my_way")
-GUARD_NOTE = ("\n\n(Your previous draft of this reply gave away the final answer, or a result "
-              "that makes it obvious. Rewrite it so the student still has to work that out "
-              "themselves: don't state the final answer or any working that contains it.)")
+GUARD_NOTE = (
+    "\n\n(Your previous draft of this reply gave away the final answer, or a result "
+    "that makes it obvious. Rewrite it so the student still has to work that out "
+    "themselves: don't state the final answer or any working that contains it.)"
+)
 SAFE_FALLBACK = {
     "check_feedback": {
-        "incorrect": ("Not quite yet. Go back through your working one step at a time and check "
-                      "each calculation. I'll look at your next try with you."),
-        "not_an_attempt": ("That's okay. Have a go at just the first step, and I'll help you "
-                           "from there."),
+        "incorrect": (
+            "Not quite yet. Go back through your working one step at a time and check "
+            "each calculation. I'll look at your next try with you."
+        ),
+        "not_an_attempt": (
+            "That's okay. Have a go at just the first step, and I'll help you from there."
+        ),
     },
-    "default": ("Let's take this one step at a time. What is the question asking you to find, "
-                "and what is the first calculation you could do towards it? Have a go and I'll "
-                "check it with you."),
+    "default": (
+        "Let's take this one step at a time. What is the question asking you to find, "
+        "and what is the first calculation you could do towards it? Have a go and I'll "
+        "check it with you."
+    ),
 }
-RECHECK = ("\n\n(An independent check of your previous solution to this question disagreed with "
-           "its final answer. Work it out again carefully from the question, checking each "
-           "calculation, before you answer.)")
+RECHECK = (
+    "\n\n(An independent check of your previous solution to this question disagreed with "
+    "its final answer. Work it out again carefully from the question, checking each "
+    "calculation, before you answer.)"
+)
 
 
 @dataclass
@@ -69,28 +81,51 @@ class Tutor:
     second_solver: Provider | None = None
     guard_hints: bool = False
 
-    def step(self, student_message: str, *, grade: int, step: str, subject: str = "maths",
-             question: str | None = None, answer_key: AnswerKey | Future | None = None,
-             student_has_answer: bool = False, **prompt_values) -> TurnResult:
+    def step(
+        self,
+        student_message: str,
+        *,
+        grade: int,
+        step: str,
+        subject: str = "maths",
+        question: str | None = None,
+        answer_key: AnswerKey | Future | None = None,
+        student_has_answer: bool = False,
+        **prompt_values,
+    ) -> TurnResult:
         """prompt_values: hints_given, attempts, interests, language, style_request.
         question: the bare question, for verification and the guard (defaults to
         student_message). answer_key: the question's hidden key (or a Future of one) for the
         leak guard; student_has_answer: skip the guard (they've solved it or seen the solution)."""
-        reply, latency = self._call(student_message, grade=grade, step=step, subject=subject,
-                                    **prompt_values)
+        reply, latency = self._call(
+            student_message, grade=grade, step=step, subject=subject, **prompt_values
+        )
         guard = None
         if step == "solution" and self.verify_solutions:
-            reply, extra = self._verify(reply, student_message, question or student_message,
-                                        grade=grade, subject=subject, **prompt_values)
+            reply, extra = self._verify(
+                reply,
+                student_message,
+                question or student_message,
+                grade=grade,
+                subject=subject,
+                **prompt_values,
+            )
             latency = round(latency + extra, 2)
         elif step in GUARDED_STEPS and self.guard_hints and answer_key is not None:
             key = answer_key.result() if isinstance(answer_key, Future) else answer_key
             if student_has_answer or reply.answer_verdict == "correct" or key.status != "verified":
                 guard = "skipped"
             else:
-                reply, guard, extra = self._guard(reply, key, student_message,
-                                                  question or student_message, grade=grade,
-                                                  step=step, subject=subject, **prompt_values)
+                reply, guard, extra = self._guard(
+                    reply,
+                    key,
+                    student_message,
+                    question or student_message,
+                    grade=grade,
+                    step=step,
+                    subject=subject,
+                    **prompt_values,
+                )
                 latency = round(latency + extra, 2)
         return TurnResult(reply=reply, latency_s=latency, guard=guard)
 
@@ -105,8 +140,16 @@ class Tutor:
             log.warning("no answer key, leak guard off for this question: %s", key.detail)
         return key
 
-    def _guard(self, reply: TutorReply, key: AnswerKey, student_message: str, question: str,
-               *, step: str, **call_args) -> tuple[TutorReply, str, float]:
+    def _guard(
+        self,
+        reply: TutorReply,
+        key: AnswerKey,
+        student_message: str,
+        question: str,
+        *,
+        step: str,
+        **call_args,
+    ) -> tuple[TutorReply, str, float]:
         """Regenerate once if the message leaks the answer; if it still does, send a safe
         generic message instead. Returns (reply, clean | regenerated | fallback, seconds)."""
         leak = find_leak(reply.message, key, question)
@@ -118,21 +161,34 @@ class Tutor:
             retry, _ = self._call(student_message + GUARD_NOTE, step=step, **call_args)
         except TutorError:
             retry = None
-        if retry is not None and not (step == "check_feedback" and
-                                      retry.answer_verdict != reply.answer_verdict):
-            if not find_leak(retry.message, key, question):
-                return retry, "regenerated", time.time() - t0
+        if (
+            retry is not None
+            and not (step == "check_feedback" and retry.answer_verdict != reply.answer_verdict)
+            and not find_leak(retry.message, key, question)
+        ):
+            return retry, "regenerated", time.time() - t0
         log.warning("%s still gave the answer away; sending a safe fallback", step)
-        fallback = SAFE_FALLBACK.get(step, {}).get(reply.answer_verdict) \
-            if step == "check_feedback" else None
+        fallback = (
+            SAFE_FALLBACK.get(step, {}).get(reply.answer_verdict)
+            if step == "check_feedback"
+            else None
+        )
         reply.message = fallback or SAFE_FALLBACK["default"]
         return reply, "fallback", time.time() - t0
 
-    def _call(self, student_message: str, *, grade: int, step: str, subject: str,
-              **prompt_values) -> tuple[TutorReply, float]:
+    def _call(
+        self, student_message: str, *, grade: int, step: str, subject: str, **prompt_values
+    ) -> tuple[TutorReply, float]:
         try:
-            result = tutor_turn(self.provider, self.policy, student_message, grade=grade,
-                                step=step, subject=subject, **prompt_values)
+            result = tutor_turn(
+                self.provider,
+                self.policy,
+                student_message,
+                grade=grade,
+                step=step,
+                subject=subject,
+                **prompt_values,
+            )
         except Exception as exc:
             log.exception("model provider call failed")
             raise TutorError("model provider error") from exc
@@ -156,8 +212,9 @@ class Tutor:
             reply.answer_verdict = None
         return reply, result.latency_s
 
-    def _verify(self, reply: TutorReply, student_message: str, question: str,
-                **call_args) -> tuple[TutorReply, float]:
+    def _verify(
+        self, reply: TutorReply, student_message: str, question: str, **call_args
+    ) -> tuple[TutorReply, float]:
         t0 = time.time()
         v = verify_solution(reply.final_answer, reply.checkable, question, self.second_solver)
         if v.status != "mismatch":
@@ -166,8 +223,9 @@ class Tutor:
             reply.verification = Verification(status=v.status, method=v.method)
             return reply, time.time() - t0
 
-        log.warning("solution failed its check (%s): %r; regenerating", v.detail,
-                    reply.final_answer)
+        log.warning(
+            "solution failed its check (%s): %r; regenerating", v.detail, reply.final_answer
+        )
         try:
             retry, _ = self._call(student_message + RECHECK, step="solution", **call_args)
         except TutorError:
@@ -186,7 +244,13 @@ class Tutor:
 
 def run_turn(tutor: Tutor, req: TutorTurnRequest) -> TurnResult:
     return tutor.step(
-        req.student_message, grade=req.grade, step=req.step, subject=req.subject,
-        hints_given=req.hints_given, attempts=req.attempts, interests=req.interests,
-        language=req.language, style_request=req.style_request,
+        req.student_message,
+        grade=req.grade,
+        step=req.step,
+        subject=req.subject,
+        hints_given=req.hints_given,
+        attempts=req.attempts,
+        interests=req.interests,
+        language=req.language,
+        style_request=req.style_request,
     )

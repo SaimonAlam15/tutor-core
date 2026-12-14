@@ -1,5 +1,6 @@
 """Sign-in rules: check passwords, issue, rotate and revoke refresh tokens.
 Queries go through the repositories; this class commits once per operation."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
@@ -7,10 +8,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from ..core.config import Settings
-from .models import RefreshToken, User, Role
+from .models import RefreshToken, Role, User
 from .repository import RefreshTokenRepository, UserRepository
-from .security import (create_access_token, hash_password, hash_refresh_token,
-                       new_refresh_token, verify_password)
+from .security import (
+    create_access_token,
+    hash_password,
+    hash_refresh_token,
+    new_refresh_token,
+    verify_password,
+)
 
 # checked when the login doesn't exist, so a wrong email takes as long as a wrong password
 _DUMMY_HASH = hash_password("not-a-real-password")
@@ -25,9 +31,11 @@ class LoginTaken(Exception):
         self.login = login
         super().__init__(f"{login} is already registered.")
 
+
 class AuthService:
-    def __init__(self, db: Session, users: UserRepository, tokens: RefreshTokenRepository,
-                 settings: Settings) -> None:
+    def __init__(
+        self, db: Session, users: UserRepository, tokens: RefreshTokenRepository, settings: Settings
+    ) -> None:
         self.db = db
         self.users = users
         self.tokens = tokens
@@ -43,9 +51,13 @@ class AuthService:
     def issue_tokens(self, user: User) -> tuple[str, str]:
         """Returns (access token, raw refresh token). Commits."""
         raw, token_hash = new_refresh_token()
-        self.tokens.add(RefreshToken(
-            user_id=user.id, token_hash=token_hash,
-            expires_at=_now() + timedelta(days=self.settings.refresh_token_days)))
+        self.tokens.add(
+            RefreshToken(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=_now() + timedelta(days=self.settings.refresh_token_days),
+            )
+        )
         self.db.commit()
         return create_access_token(user.id, user.role, self.settings), raw
 
@@ -69,14 +81,15 @@ class AuthService:
         self.tokens.revoke_by_hash(hash_refresh_token(raw), _now())
         self.db.commit()
 
-
-    def create_user(self, *, email: str | None, username: str | None, password: str,
-                role: Role) -> User:
+    def create_user(
+        self, *, email: str | None, username: str | None, password: str, role: Role
+    ) -> User:
         """Adds a user (flush only). The caller commits together with the profile."""
         email = email.strip().lower() if email else None
         username = username.strip().lower() if username else None
         for login in filter(None, (email, username)):
             if self.users.get_by_login(login) is not None:
                 raise LoginTaken(login)
-        return self.users.add(User(email=email, username=username,
-                                password_hash=hash_password(password), role=role))
+        return self.users.add(
+            User(email=email, username=username, password_hash=hash_password(password), role=role)
+        )

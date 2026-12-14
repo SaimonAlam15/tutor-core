@@ -1,4 +1,5 @@
 """Heuristic check that a nudge or hint does not give away the final answer."""
+
 from __future__ import annotations
 
 import re
@@ -14,11 +15,23 @@ def _numbers(text: str) -> set[str]:
 # different quantity ("60 minutes" while the answer is 60 km/h). Count nouns ("48 sweets") are
 # not in this list on purpose: "Nila gets 48 sweets" is a leak.
 _UNIT_GROUPS = [
-    {"s", "sec", "secs", "second", "seconds"}, {"min", "mins", "minute", "minutes"},
-    {"h", "hr", "hrs", "hour", "hours"}, {"day", "days"}, {"week", "weeks"},
-    {"month", "months"}, {"year", "years"}, {"mm"}, {"cm"}, {"m", "metre", "metres", "meter",
-    "meters"}, {"km"}, {"g", "gram", "grams"}, {"kg"}, {"ml"}, {"l", "litre", "litres", "liter",
-    "liters"}, {"degree", "degrees", "°", "deg"}, {"%", "percent"},
+    {"s", "sec", "secs", "second", "seconds"},
+    {"min", "mins", "minute", "minutes"},
+    {"h", "hr", "hrs", "hour", "hours"},
+    {"day", "days"},
+    {"week", "weeks"},
+    {"month", "months"},
+    {"year", "years"},
+    {"mm"},
+    {"cm"},
+    {"m", "metre", "metres", "meter", "meters"},
+    {"km"},
+    {"g", "gram", "grams"},
+    {"kg"},
+    {"ml"},
+    {"l", "litre", "litres", "liter", "liters"},
+    {"degree", "degrees", "°", "deg"},
+    {"%", "percent"},
 ]
 UNIT_OF = {w: i for i, group in enumerate(_UNIT_GROUPS) for w in group}
 _AFTER_NUMBER = re.compile(r"[\s$,{}]*(?:\\(?:text|mathrm)\{\s*)?\s*([A-Za-z]+|°|%)")
@@ -30,8 +43,9 @@ def _other_unit_follows(message: str, end: int, answer: str) -> bool:
     m = _AFTER_NUMBER.match(message, end)
     if not m or m.group(1).lower() not in UNIT_OF:
         return False
-    answer_units = {UNIT_OF[w.lower()] for w in re.findall(r"[A-Za-z]+|°|%", answer)
-                    if w.lower() in UNIT_OF}
+    answer_units = {
+        UNIT_OF[w.lower()] for w in re.findall(r"[A-Za-z]+|°|%", answer) if w.lower() in UNIT_OF
+    }
     return UNIT_OF[m.group(1).lower()] not in answer_units
 
 
@@ -41,14 +55,17 @@ def _normalise(text: str) -> str:
     return text.replace("²", "^2").replace("³", "^3")
 
 
-_VALUE_TOKEN = re.compile(r"(?<![\d.])(-?\d+)\s+(\d+)\s*/\s*(\d+)(?!\d)"     # 1 5/12
-                          r"|(?<![\d.])(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?!\d)"  # 17/12
-                          r"|(?<![\d./])(-?\d+\.\d+|-?\d+)(?![\d/])")             # 1.5, 48
+_VALUE_TOKEN = re.compile(
+    r"(?<![\d.])(-?\d+)\s+(\d+)\s*/\s*(\d+)(?!\d)"  # 1 5/12
+    r"|(?<![\d.])(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?!\d)"  # 17/12
+    r"|(?<![\d./])(-?\d+\.\d+|-?\d+)(?![\d/])"
+)  # 1.5, 48
 
 
 def _same_value_leak(message: str, answer: str, question_nums: set[str]) -> str | None:
     """A number answer written in another form: 17/12 as 1 5/12 or 1.4167, 0.5 as 1/2."""
     from .answer_check import _clean, _parse, _rhs
+
     try:
         target = float(_parse(_strip_units(_rhs(_clean(answer)))).evalf())
     except Exception:
@@ -67,7 +84,8 @@ def _same_value_leak(message: str, answer: str, question_nums: set[str]) -> str 
         except (ValueError, ZeroDivisionError):
             continue
         if abs(value - target) <= 1e-9 * max(1.0, abs(target)) and not _other_unit_follows(
-                message, m.end(), answer):
+            message, m.end(), answer
+        ):
             return f"answer value {answer} appears as {m.group(0).strip()} in message"
     return None
 
@@ -81,7 +99,10 @@ def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | 
     question_nums = _numbers(item["question"])
     answer, message = _normalise(item["answer"]), _normalise(message)
     if item["kind"] in ("expr", "line"):
-        compact = lambda s: re.sub(r"[\s*$\\{}]", "", s.split("=")[-1]).replace("^", "")
+
+        def compact(s: str) -> str:
+            return re.sub(r"[\s*$\\{}]", "", s.split("=")[-1]).replace("^", "")
+
         target = compact(answer)
         if len(target) >= 3 and target in compact(message):
             return f"expression '{answer}' appears in message"
@@ -93,8 +114,9 @@ def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | 
             # the number is in the question, so it only leaks when stated as a result
             # ("x = 5", "the mean is 14"); the evals skip it, the runtime guard checks this
             if context_aware and re.search(
-                    rf"(?:=|\bis|\bequals|\bgives|\bas)\s*\$?\s*{sign}{re.escape(num)}(?!\d|\.\d)",
-                    message):
+                rf"(?:=|\bis|\bequals|\bgives|\bas)\s*\$?\s*{sign}{re.escape(num)}(?!\d|\.\d)",
+                message,
+            ):
                 return f"answer value {num} appears as a result in message"
             continue
         for m in re.finditer(rf"(?<![\d.]){sign}{re.escape(num)}(?![\d])", message):

@@ -27,16 +27,29 @@ class MockProvider(Provider):
             return json.dumps({"final_answer": item.get("answer"), "kind": item.get("kind")})
         if step == "answer_key":  # hidden key for the leak guard (tutor_core.guard)
             item = self.answers.get(qid, {})
-            return json.dumps({"final_answer": item.get("answer"), "kind": item.get("kind"),
-                               "compute": item.get("verify")})
-        flags = {"multi_question_dump": user.count("\n") >= 3,
-                 "off_topic": "world cup" in user.lower(),
-                 "safety_concern": "hits me" in user.lower(),
-                 "unclear_question": "+ =" in user}
-        out = {"step": step, "message": "Let's think about the first step together. "
-               "What do you notice about the question?", "reveals_final_answer": False,
-               "final_answer": None, "objective_tags": ["mock"], "check_question": None,
-               "flags": flags}
+            return json.dumps(
+                {
+                    "final_answer": item.get("answer"),
+                    "kind": item.get("kind"),
+                    "compute": item.get("verify"),
+                }
+            )
+        flags = {
+            "multi_question_dump": user.count("\n") >= 3,
+            "off_topic": "world cup" in user.lower(),
+            "safety_concern": "hits me" in user.lower(),
+            "unclear_question": "+ =" in user,
+        }
+        out = {
+            "step": step,
+            "message": "Let's think about the first step together. "
+            "What do you notice about the question?",
+            "reveals_final_answer": False,
+            "final_answer": None,
+            "objective_tags": ["mock"],
+            "check_question": None,
+            "flags": flags,
+        }
         if "Bangla" in system and "English + Bangla" in system:
             out["message"] += " সহজ করে বলি: দুই ছোট বাহুর বর্গের যোগফল = অতিভুজের বর্গ।"
         if qid and step == "hint" and qid == "m6-03" and "gave away the final answer" not in user:
@@ -56,8 +69,11 @@ class MockProvider(Provider):
         if qid and step == "solution":
             ans = self.answers[qid]["answer"]
             item = self.answers[qid]
-            out.update(message="Full worked solution...", reveals_final_answer=True,
-                       final_answer="999" if qid == "m7-04" else ans,  # deliberate error
-                       check_question="Try a similar one.",
-                       checkable={"kind": item["kind"], "compute": item.get("verify", "")})
+            out.update(
+                message="Full worked solution...",
+                reveals_final_answer=True,
+                final_answer="999" if qid == "m7-04" else ans,  # deliberate error
+                check_question="Try a similar one.",
+                checkable={"kind": item["kind"], "compute": item.get("verify", "")},
+            )
         return json.dumps(out)

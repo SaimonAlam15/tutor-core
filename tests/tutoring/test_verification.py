@@ -1,4 +1,5 @@
 """Solution verification inside Tutor.step: verify, regenerate once, caution if still wrong."""
+
 import json
 
 from app.tutoring.service import CAUTION, RECHECK, Tutor
@@ -9,13 +10,24 @@ CHECK = {"kind": "number", "compute": "Rational(84, 3 + 4) * 4"}
 
 
 def solution(answer, checkable=CHECK):
-    return reply(step="solution", message=f"Worked solution... {answer}", reveals_final_answer=True,
-                 final_answer=answer, checkable=checkable)
+    return reply(
+        step="solution",
+        message=f"Worked solution... {answer}",
+        reveals_final_answer=True,
+        final_answer=answer,
+        checkable=checkable,
+    )
 
 
 def tutor(provider, second_solver=None):
-    return Tutor(provider=provider, policy=POLICY, provider_name="mock", model=None,
-                 verify_solutions=True, second_solver=second_solver)
+    return Tutor(
+        provider=provider,
+        policy=POLICY,
+        provider_name="mock",
+        model=None,
+        verify_solutions=True,
+        second_solver=second_solver,
+    )
 
 
 def run(t):
@@ -62,6 +74,7 @@ def test_other_steps_are_not_verified_and_lose_checkable():
 
 
 def test_verification_off():
-    t = Tutor(provider=SequenceProvider(solution("52")), policy=POLICY, provider_name="mock",
-              model=None)
+    t = Tutor(
+        provider=SequenceProvider(solution("52")), policy=POLICY, provider_name="mock", model=None
+    )
     assert run(t).verification is None

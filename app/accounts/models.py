@@ -1,17 +1,18 @@
 from __future__ import annotations
 
+import enum
 import uuid
 from datetime import datetime
-import enum
 
-from sqlalchemy import CheckConstraint, DateTime, String, func, ForeignKey
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, str_enum
 
+
 class Role(enum.StrEnum):
-    STUDENT =  "student"
-    PARENT =  "parent"
+    STUDENT = "student"
+    PARENT = "parent"
 
 
 class User(Base):
@@ -37,7 +38,8 @@ class RefreshToken(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True)
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

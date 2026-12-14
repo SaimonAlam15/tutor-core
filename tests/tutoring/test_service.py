@@ -8,8 +8,9 @@ from tests.fakes import FixedProvider, make_tutor, reply
 
 
 def req(**overrides) -> TutorTurnRequest:
-    return TutorTurnRequest(**{"student_message": "Work out 2/3 + 3/4", "grade": 6,
-                               "step": "nudge", **overrides})
+    return TutorTurnRequest(
+        **{"student_message": "Work out 2/3 + 3/4", "grade": 6, "step": "nudge", **overrides}
+    )
 
 
 def test_request_fills_the_system_prompt():
@@ -31,8 +32,14 @@ def test_answer_is_stripped_outside_the_solution_step():
 
 
 def test_solution_step_keeps_the_answer():
-    p = FixedProvider(reply(step="solution", reveals_final_answer=True, final_answer="17/12",
-                            check_question="Work out 1/2 + 2/5"))
+    p = FixedProvider(
+        reply(
+            step="solution",
+            reveals_final_answer=True,
+            final_answer="17/12",
+            check_question="Work out 1/2 + 2/5",
+        )
+    )
     result = run_turn(make_tutor(p), req(step="solution"))
     assert result.reply.final_answer == "17/12"
     assert result.reply.check_question == "Work out 1/2 + 2/5"
@@ -49,11 +56,14 @@ def test_requested_step_wins_over_model_step():
     assert result.reply.step == "nudge"
 
 
-@pytest.mark.parametrize("provider", [
-    FixedProvider("not json at all"),
-    FixedProvider(json.dumps({"step": "nudge"})),  # no message
-    FixedProvider(error=RuntimeError("rate limited")),
-])
+@pytest.mark.parametrize(
+    "provider",
+    [
+        FixedProvider("not json at all"),
+        FixedProvider(json.dumps({"step": "nudge"})),  # no message
+        FixedProvider(error=RuntimeError("rate limited")),
+    ],
+)
 def test_bad_model_output_raises_tutor_error(provider):
     with pytest.raises(TutorError) as exc:
         run_turn(make_tutor(provider), req())

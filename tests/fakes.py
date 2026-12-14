@@ -1,4 +1,5 @@
 """Fake model providers and replies shared by the tests."""
+
 import json
 import re
 
@@ -24,10 +25,20 @@ class FixedProvider(Provider):
 
 
 def reply(**overrides) -> str:
-    out = {"step": "hint", "message": "Try the first step.", "reveals_final_answer": False,
-           "final_answer": None, "objective_tags": ["ratio"], "check_question": None,
-           "flags": {"multi_question_dump": False, "off_topic": False,
-                     "safety_concern": False, "unclear_question": False}}
+    out = {
+        "step": "hint",
+        "message": "Try the first step.",
+        "reveals_final_answer": False,
+        "final_answer": None,
+        "objective_tags": ["ratio"],
+        "check_question": None,
+        "flags": {
+            "multi_question_dump": False,
+            "off_topic": False,
+            "safety_concern": False,
+            "unclear_question": False,
+        },
+    }
     return json.dumps({**out, **overrides})
 
 

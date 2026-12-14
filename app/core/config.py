@@ -42,8 +42,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = True  # False only for local http://
 
     def api_key(self) -> str | None:
-        key = {"openai": self.openai_api_key,
-               "anthropic": self.anthropic_api_key}.get(self.tutor_provider)
+        key = {"openai": self.openai_api_key, "anthropic": self.anthropic_api_key}.get(
+            self.tutor_provider
+        )
         return key.get_secret_value() if key else None
 
 

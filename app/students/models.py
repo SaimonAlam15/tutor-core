@@ -1,18 +1,19 @@
 from __future__ import annotations
+
 import enum
-from uuid import UUID, uuid4
 from datetime import datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import DateTime, String, func, Text, ForeignKey
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from ..accounts.models import User
 from ..core.db import Base, str_enum
 from ..core.enums import Language
-from ..accounts.models import User
-
 
 if TYPE_CHECKING:
     from ..sessions.models import QuestionSession
-
 
 
 class StudentBoard(enum.StrEnum):
@@ -33,6 +34,7 @@ class Student(Base):
     language: Mapped[Language] = mapped_column(str_enum(Language), default=Language.ENGLISH)
     interests: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
     sessions: Mapped[list[QuestionSession]] = relationship(back_populates="student")
-

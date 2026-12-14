@@ -1,4 +1,5 @@
 """One tutor turn: fill in the policy, call the model, parse its JSON reply."""
+
 from __future__ import annotations
 
 import json
@@ -30,8 +31,15 @@ def parse_json(raw: str) -> dict | None:
     return None
 
 
-def tutor_turn(provider: Provider, template: str, student_message: str, *, grade: int,
-               step: str, **prompt_values) -> TutorTurn:
+def tutor_turn(
+    provider: Provider,
+    template: str,
+    student_message: str,
+    *,
+    grade: int,
+    step: str,
+    **prompt_values,
+) -> TutorTurn:
     """prompt_values: hints_given, interests, language, style_request, attempts."""
     system = build_system_prompt(template, grade=grade, step=step, **prompt_values)
     t0 = time.time()

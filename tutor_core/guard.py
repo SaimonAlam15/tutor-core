@@ -6,6 +6,7 @@ returns {final_answer, kind, compute}, and the answer is kept only if SymPy re-c
 against that key with the eval leak heuristic (tutor_core/leak.py), in context-aware mode so
 that e.g. "60 minutes in an hour" doesn't count as giving away "60 km/h".
 """
+
 from __future__ import annotations
 
 import json
@@ -18,14 +19,16 @@ from .verify import KINDS, verify_with_sympy
 ANSWER_KEY_SYSTEM = (
     "You are preparing a hidden answer key for a school maths question. Solve it carefully. "
     'Respond ONLY with JSON: {"final_answer": "<plain-text final answer>", "kind": "<one of: '
-    + ", ".join(KINDS) + '>", "compute": "<one SymPy expression, built from the question\'s '
-    "numbers, whose value is the exact answer>\"}. For compute use only numbers, + - * / **, "
+    + ", ".join(KINDS)
+    + '>", "compute": "<one SymPy expression, built from the question\'s '
+    'numbers, whose value is the exact answer>"}. For compute use only numbers, + - * / **, '
     "brackets, the variables x y z n a b c t r k m p q, and Rational sqrt pi Abs gcd lcm "
     "factorial sin cos tan rad Eq solve reduce_inequalities expand factor simplify diff; "
     "no text and no '=' (use Eq). Angles in degrees go through rad(...). compute must give the "
     "whole answer in the shape of its kind: a number for number; solve(Eq(...), x) for "
     "solutions (also for a single x = ...); solve([Eq(...), Eq(...)], [x, y]) for assignment; "
-    "reduce_inequalities(..., x) for inequality; an expression for expr and line.")
+    "reduce_inequalities(..., x) for inequality; an expression for expr and line."
+)
 
 
 @dataclass
@@ -37,8 +40,9 @@ class AnswerKey:
 
 
 def make_answer_key(provider, question: str) -> AnswerKey:
-    raw = provider.complete(ANSWER_KEY_SYSTEM + "\nRequested step: **answer_key**",
-                            f"Question: {question}")
+    raw = provider.complete(
+        ANSWER_KEY_SYSTEM + "\nRequested step: **answer_key**", f"Question: {question}"
+    )
     try:
         out = json.loads(raw)
     except json.JSONDecodeError:
@@ -61,5 +65,6 @@ def find_leak(message: str, key: AnswerKey, question: str) -> str | None:
     """The leak, if the message gives away the key's answer; None otherwise or without a key."""
     if key.status != "verified" or not key.answer:
         return None
-    return answer_leak(message, {"question": question, "answer": key.answer, "kind": key.kind},
-                       context_aware=True)
+    return answer_leak(
+        message, {"question": question, "answer": key.answer, "kind": key.kind}, context_aware=True
+    )

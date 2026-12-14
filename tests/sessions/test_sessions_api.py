@@ -3,8 +3,10 @@ import uuid
 
 from tests.fakes import FixedProvider, ScriptedProvider, reply
 
-START = {"question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does "
-                     "Nila get?", "grade": 6}
+START = {
+    "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?",
+    "grade": 6,
+}
 
 
 def start(client):
@@ -131,7 +133,7 @@ def test_missing_verdict_is_a_502_and_saves_nothing(client_for):
 def test_bad_requests(client_for):
     client = client_for()
     sid = start(client)["id"]
-    assert act(client, sid, "answer").status_code == 422      # answer needs text
+    assert act(client, sid, "answer").status_code == 422  # answer needs text
     assert act(client, sid, "explain", " ").status_code == 422
     assert act(client, sid, "cheat").status_code == 422
     assert act(client, str(uuid.uuid4()), "hint").status_code == 404
@@ -151,11 +153,14 @@ def test_auto_hint_sees_the_attempt_and_feedback_it_follows(client_for):
     assert "Tutor (nudge): nudge reply" in user
     assert "Student answered: 36" in user
     assert "Student answered: 12\nTutor (check_feedback): check_feedback reply" in user
-    assert user.endswith("starting from the part of my working that was correct, not from the beginning.")
+    assert user.endswith(
+        "starting from the part of my working that was correct, not from the beginning."
+    )
 
 
 def test_history_is_capped(client_for):
     from app.sessions.service import HISTORY_TURNS
+
     p = ScriptedProvider()
     client = client_for(p)
     sid = start(client)["id"]
@@ -168,6 +173,7 @@ def test_solution_verification_is_stored_on_the_turn(client_for, db_factory):
     from app.sessions.models import SessionTurn
     from tests.fakes import SequenceProvider
     from tests.tutoring.test_verification import solution
+
     nudge = reply(step="nudge")
     wrong = reply(step="check_feedback", answer_verdict="incorrect")
     p = SequenceProvider(nudge, wrong, wrong, solution("52"), solution("48"))
@@ -191,20 +197,32 @@ def _tutor_text(session: dict) -> str:
 def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
     from app.sessions.models import QuestionSession, SessionTurn
     from tutor_core.providers import MockProvider
-    item = {"id": "m6-03", "question": "Find 15% of 240.", "answer": "36", "kind": "number",
-            "verify": "Rational(15, 100) * 240"}
+
+    item = {
+        "id": "m6-03",
+        "question": "Find 15% of 240.",
+        "answer": "36",
+        "kind": "number",
+        "verify": "Rational(15, 100) * 240",
+    }
     client = client_for(MockProvider({"m6-03": item}), guard_hints=True)
     r = client.post("/sessions", json={"question": item["question"], "grade": 6})
     assert "answer_key" not in r.text  # never exposed
-    assert "36" not in _tutor_text(r.json())  # search replies only: ids and timestamps can contain "36"
+    assert "36" not in _tutor_text(
+        r.json()
+    )  # search replies only: ids and timestamps can contain "36"
     sid = r.json()["id"]
     hint = act(client, sid, "hint").json()["turns"][0]["reply"]["message"]
     assert "36" not in hint  # the mock's planted leak was caught and regenerated
     with db_factory() as db:
         qs = db.get(QuestionSession, uuid.UUID(sid))
         assert (qs.answer_key, qs.answer_key_status) == ("36", "verified")
-        guards = [t.guard for t in db.query(SessionTurn).filter_by(session_id=qs.id)
-                  .order_by(SessionTurn.position)]
+        guards = [
+            t.guard
+            for t in db.query(SessionTurn)
+            .filter_by(session_id=qs.id)
+            .order_by(SessionTurn.position)
+        ]
     assert guards == ["clean", "regenerated"]
     detail = client.get(f"/sessions/{sid}")
     assert "answer_key" not in detail.text

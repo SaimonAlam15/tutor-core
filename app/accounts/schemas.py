@@ -1,5 +1,6 @@
 from __future__ import annotations
-from typing import Literal, Annotated
+
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -17,8 +18,8 @@ class RefreshRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
-    expires_in: int                     
-    refresh_token: str | None = None 
+    expires_in: int
+    refresh_token: str | None = None
 
 
 Password = Annotated[str, Field(min_length=8, max_length=200)]
