@@ -19,6 +19,7 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   tutoring/                 router.py (HTTP: POST /tutor/turn), schemas.py, service.py (logic)
   sessions/                 question sessions: models.py (tables), ladder.py (attempt/hint
                             rules), service.py, router.py (/sessions)
+  safety/                   admin review of safety flags (/admin/safety-flags)
 migrations/                 Alembic migrations (alembic upgrade head)
 docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db)
 tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
@@ -172,6 +173,25 @@ Rules (thresholds are settings: `MAX_ATTEMPTS`, `SOLUTION_AFTER_ATTEMPTS`, `SOLU
 - A correct answer ends the question (`solved`); after `solved` or `solution_shown` only
   `explain` is allowed.
 - If a model call fails, nothing is saved (502) and the student can retry.
+
+### Safety flag review (admins)
+
+When the tutor marks a turn `safety_concern`, a row goes into `safety_flags` and the turn is
+hidden from parents. Staff admins review them. Admins can't sign up through the API; create one
+on the server:
+
+```
+uv run python -m app.accounts.create_admin admin@example.com   # asks for the password twice
+```
+
+```
+GET  /admin/safety-flags                  unreviewed queue, oldest first, with total for a badge
+GET  /admin/safety-flags?reviewed=true    past reviews, newest first (limit/offset to page)
+GET  /admin/safety-flags/{id}             the flag + the whole session + the linked parents
+POST /admin/safety-flags/{id}/review      {"outcome": "contact_parent", "note": "..."} (once; 409 after)
+```
+
+Outcomes: `false_alarm`, `monitor`, `contact_parent`, `escalate`. Students and parents get 403.
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),

@@ -5,7 +5,18 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Float, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -90,10 +101,26 @@ class SessionTurn(Base):
     session: Mapped[QuestionSession] = relationship(back_populates="turns")
 
 
+class ReviewOutcome(enum.StrEnum):
+    """What an admin decided after reading a flagged turn."""
+
+    FALSE_ALARM = "false_alarm"  # nothing worrying: the tutor flagged it by mistake
+    MONITOR = "monitor"  # worth noting, no action now; watch this student's next sessions
+    CONTACT_PARENT = "contact_parent"  # a linked parent should be told
+    ESCALATE = "escalate"  # serious: beyond a parent call (school, safeguarding lead, help line)
+
+
 class SafetyFlag(Base):
-    """A turn the tutor marked safety_concern, waiting for a human to look at it."""
+    """A turn the tutor marked safety_concern, waiting for a human to look at it.
+    Reviewed once: reviewed_at, outcome and reviewed_by are set together."""
 
     __tablename__ = "safety_flags"
+    __table_args__ = (
+        CheckConstraint("(reviewed_at IS NULL) = (outcome IS NULL)", name="flag_review_complete"),
+        Index(
+            "ix_safety_flags_unreviewed", "created_at", postgresql_where=text("reviewed_at IS NULL")
+        ),
+    )
     __mapper_args__ = {"eager_defaults": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -110,5 +137,9 @@ class SafetyFlag(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[ReviewOutcome | None] = mapped_column(str_enum(ReviewOutcome))
+    reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
     turn: Mapped[SessionTurn] = relationship()
     session: Mapped[QuestionSession] = relationship()
