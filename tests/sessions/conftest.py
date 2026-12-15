@@ -29,21 +29,26 @@ def sign_in_new_student(client: TestClient, **profile) -> dict:
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
+def signed_out_client(db_factory, provider=None, **settings) -> TestClient:
+    """A TestClient on the test database with a fake tutor, signed in as nobody."""
+    app = create_app()
+    app.dependency_overrides[get_db] = db_override(db_factory)
+    app.dependency_overrides[get_provider] = lambda: provider or ScriptedProvider()
+    settings.setdefault("verify_solutions", False)  # verification and the guard have
+    settings.setdefault("guard_hints", False)  # their own tests
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        _env_file=None, tutor_provider="mock", **settings
+    )
+    return TestClient(app)
+
+
 @pytest.fixture
 def client_for(db_factory):
     """client_for(provider, student=None, **settings) -> TestClient on the test database,
     signed in as a new student. `student` overrides profile fields, e.g. {"grade": 9}."""
 
     def make(provider=None, student: dict | None = None, **settings):
-        app = create_app()
-        app.dependency_overrides[get_db] = db_override(db_factory)
-        app.dependency_overrides[get_provider] = lambda: provider or ScriptedProvider()
-        settings.setdefault("verify_solutions", False)  # verification and the guard have
-        settings.setdefault("guard_hints", False)  # their own tests
-        app.dependency_overrides[get_settings] = lambda: Settings(
-            _env_file=None, tutor_provider="mock", **settings
-        )
-        client = TestClient(app)
+        client = signed_out_client(db_factory, provider, **settings)
         client.headers.update(sign_in_new_student(client, **(student or {})))
         return client
 
