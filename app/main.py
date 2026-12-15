@@ -7,6 +7,7 @@ from .accounts.router import router as accounts_router
 from .parents.router import invites_router
 from .parents.router import router as parents_router
 from .reports.router import router as reports_router
+from .safety.router import router as safety_router
 from .sessions.router import router as sessions_router
 from .students.router import router as students_router
 from .tutoring.router import router as tutoring_router
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
     app.include_router(parents_router)
     app.include_router(invites_router)
     app.include_router(reports_router)
+    app.include_router(safety_router)
     return app
 
 
