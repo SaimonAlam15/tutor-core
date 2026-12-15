@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from . import models  # noqa: F401  (register every table before the first query)
 from .accounts.router import router as accounts_router
+from .core.web import mount_pwa
 from .parents.router import invites_router
 from .parents.router import router as parents_router
 from .reports.router import router as reports_router
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(invites_router)
     app.include_router(reports_router)
     app.include_router(safety_router)
+    mount_pwa(app)  # last, so API routes win
     return app
 
 

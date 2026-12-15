@@ -20,6 +20,7 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   sessions/                 question sessions: models.py (tables), ladder.py (attempt/hint
                             rules), service.py, router.py (/sessions)
   safety/                   admin review of safety flags (/admin/safety-flags)
+web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
 docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db)
 tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
@@ -192,12 +193,31 @@ POST /admin/safety-flags/{id}/review      {"outcome": "contact_parent", "note": 
 ```
 
 Outcomes: `false_alarm`, `monitor`, `contact_parent`, `escalate`. Students and parents get 403.
+The admin screen for this is in the PWA at `/app/admin/safety` (see "Web app" below).
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),
 import it in `migrations/env.py`, and generate a migration. Keep routers thin (HTTP only), put
 logic in the service, and have modules call each other's services rather than each other's
 tables. `core/` is for infrastructure only.
+
+## Web app (PWA)
+
+`web/` is the PWA: React + TypeScript, built with Vite, installable through `vite-plugin-pwa`.
+It is served under `/app/` from the same site as the API, so the refresh-token cookie just works.
+The access token lives only in memory; on reload the app calls `/auth/refresh` with the cookie.
+The service worker caches the app shell only, never API responses. Needs Node 20+.
+
+```bash
+cd web && npm install
+npm run dev        # http://localhost:5173/app/ , forwards API calls to uvicorn on :8001
+npm test           # vitest
+npm run build      # web/dist, which FastAPI then serves at http://localhost:8001/app/
+```
+
+For local http, set `COOKIE_SECURE=false` in `.env`, or the browser drops the refresh cookie.
+Screens so far: sign-in, and for admins the safety-flag queue, detail and review
+(`/app/admin/safety`). Other roles see an "admins only" note until their screens exist.
 
 ## Key design decision: the backend controls the hint ladder
 
