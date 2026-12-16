@@ -12,6 +12,7 @@ from .safety.router import router as safety_router
 from .sessions.router import router as sessions_router
 from .students.router import router as students_router
 from .tutoring.router import router as tutoring_router
+from .usage.router import router as usage_router
 
 
 def create_app() -> FastAPI:
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(invites_router)
     app.include_router(reports_router)
     app.include_router(safety_router)
+    app.include_router(usage_router)
     mount_pwa(app)  # last, so API routes win
     return app
 

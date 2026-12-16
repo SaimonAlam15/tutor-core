@@ -20,6 +20,7 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   sessions/                 question sessions: models.py (tables), ladder.py (attempt/hint
                             rules), service.py, router.py (/sessions)
   safety/                   admin review of safety flags (/admin/safety-flags)
+  usage/                    tokens per model call and AI cost reports (/admin/usage/costs)
 web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
 docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db)
@@ -194,6 +195,32 @@ POST /admin/safety-flags/{id}/review      {"outcome": "contact_parent", "note": 
 
 Outcomes: `false_alarm`, `monitor`, `contact_parent`, `escalate`. Students and parents get 403.
 The admin screen for this is in the PWA at `/app/admin/safety` (see "Web app" below).
+
+### AI cost per student (admins)
+
+Every model call made for a session (tutor steps, the hidden answer key for the leak guard,
+second solves that check a solution, regenerations) is saved in `llm_calls` with its input,
+cached and output tokens, model and purpose, linked to the student, session and turn. If a call
+fails mid-action, the calls already made are still saved (without a turn). `/tutor/turn` and
+the eval scripts that call the engine directly are not recorded.
+
+Cost isn't stored: reports price the tokens with the current table, `tutor_core/pricing.py`
+(US$ per 1M tokens, OpenAI standard tier) plus any `MODEL_PRICES` override in `.env`:
+
+```
+MODEL_PRICES='{"gpt-6.1-terra": {"input": 1.0, "cached_input": 0.05, "output": 5.0}}'
+```
+
+```
+uv run python -m app.usage.report             # last 30 days as a table
+uv run python -m app.usage.report --days 7 --json
+GET /admin/usage/costs?days=30                # the same report (admins only)
+```
+
+The report gives mean, median, p90 and max of the cost per question, per student per active day
+and per student per 30 days (each student's spend scaled from their first call in the window,
+counting at least 7 days), plus totals by purpose and model and the heaviest students. Days are
+in `REPORT_TIMEZONE`.
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),
