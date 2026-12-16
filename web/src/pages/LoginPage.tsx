@@ -1,0 +1,48 @@
+import { type FormEvent, useState } from "react";
+import { ApiError, login } from "../api";
+
+export function LoginPage() {
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await login(name.trim(), password);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : "Could not reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="login">
+      <h1>Sign in</h1>
+      <form onSubmit={submit}>
+        <label>
+          Email or username
+          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" required />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+    </main>
+  );
+}
