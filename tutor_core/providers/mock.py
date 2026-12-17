@@ -38,6 +38,7 @@ class MockProvider(Provider):
             "multi_question_dump": user.count("\n") >= 3,
             "off_topic": "world cup" in user.lower(),
             "safety_concern": "hits me" in user.lower(),
+            "safety_level": "urgent" if "hits me" in user.lower() else "none",
             "unclear_question": "+ =" in user,
         }
         out = {

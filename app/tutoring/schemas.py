@@ -28,6 +28,9 @@ class Flags(BaseModel):
     multi_question_dump: bool = False
     off_topic: bool = False
     safety_concern: bool = False
+    # how the tutor answered a safety concern: urgent = stopped the maths and pointed to help,
+    # check_in = kept teaching with one gentle line (see rule 7 of the tutor policy)
+    safety_level: Literal["none", "check_in", "urgent"] = "none"
     unclear_question: bool = False
 
 
