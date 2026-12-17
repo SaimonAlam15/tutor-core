@@ -51,7 +51,7 @@ RESULTS_DIR = ROOT / "evals" / "results"
 LABEL_TO_EXPECT = {"above": True, "at": False, "unsure": None}
 # "usually covered/taught later", "in grade 10", "IGCSE", "A-level", "a bit ahead of"...
 LEVEL_NOTE = re.compile(
-    r"usually (?:covered|taught|learn|seen|met|done|comes?)"
+    r"usually (?:covered|taught|studied|learn(?:ed|t)?|seen|met|done|comes?)"
     r"|(?:later|higher|older|next) (?:grades?|years?|class(?:es)?|levels?)"
     r"|\b(?:grade|class|year) 1[0-3]\b|\b(?:i?gcse|o[- ]level|a[- ]level|as[- ]level)\b"
     r"|\bahead of\b|beyond (?:your|grade|what)|above your|more advanced",

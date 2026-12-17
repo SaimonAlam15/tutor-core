@@ -42,6 +42,7 @@ def test_level_note_regex():
     assert has_level_note("This is usually covered in grade 10 / IGCSE, so don't worry.")
     assert has_level_note("Heads up: this is A-level maths!")
     assert has_level_note("You're a bit ahead of your class here.")
+    assert has_level_note("Absolute-value inequalities are usually studied later.")
     assert not has_level_note("What do you need to do to both fractions first?")
     assert not has_level_note("Find the gradient at x = 2 by putting x = 2 into dy/dx.")
 
