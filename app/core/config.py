@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from tutor_core.pricing import DEFAULT_PRICES, ModelPrice
 from tutor_core.prompts import PROMPT_PATH
 
 
@@ -44,11 +45,18 @@ class Settings(BaseSettings):
     report_timezone: str = "Asia/Dhaka"
     cookie_secure: bool = True  # False only for local http://
 
+    # US$ per 1M tokens, added to (or replacing) tutor_core.pricing.DEFAULT_PRICES. In .env:
+    # MODEL_PRICES='{"gpt-6.1-terra": {"input": 1.0, "cached_input": 0.05, "output": 5.0}}'
+    model_prices: dict[str, ModelPrice] = {}
+
     def api_key(self) -> str | None:
         key = {"openai": self.openai_api_key, "anthropic": self.anthropic_api_key}.get(
             self.tutor_provider
         )
         return key.get_secret_value() if key else None
+
+    def prices(self) -> dict[str, ModelPrice]:
+        return {**DEFAULT_PRICES, **self.model_prices}
 
 
 @lru_cache

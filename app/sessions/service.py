@@ -10,9 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
 from tutor_core.guard import AnswerKey
+from tutor_core.usage import UsageMeter
 
 from ..students.models import Student
 from ..tutoring.service import TurnResult, Tutor, TutorError
+from ..usage.repository import UsageRepository
 from .ladder import LadderRules, can_request_solution, follow_up_after_wrong_answer
 from .models import QuestionSession, SafetyFlag, SessionTurn
 from .schemas import ActionRequest, SessionDetail, SessionSummary, StartSessionRequest, TurnView
@@ -31,6 +33,7 @@ def start_session(
 ) -> QuestionSession:
     # a copy of the profile, so old sessions keep the grade they were asked at
     qs = QuestionSession(
+        id=uuid.uuid4(),  # set now, so usage rows can point at it before the first flush
         student_id=student.id,
         subject=data.subject,
         grade=student.grade,
@@ -42,22 +45,28 @@ def start_session(
         hints_given=0,
     )
     db.add(qs)
+    tutor = tutor.with_meter(UsageMeter())
     key = None
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        if tutor.guard_hints:  # made alongside the nudge, so it adds no wait in the usual case
-            key = pool.submit(tutor.make_answer_key, data.question)
-        _run(
-            qs,
-            tutor,
-            action="start",
-            student_input=None,
-            step="nudge",
-            message=data.question,
-            answer_key=key,
-        )
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            if tutor.guard_hints:  # made alongside the nudge, so it adds no wait usually
+                key = pool.submit(tutor.make_answer_key, data.question)
+            first = _run(
+                qs,
+                tutor,
+                action="start",
+                student_input=None,
+                step="nudge",
+                message=data.question,
+                answer_key=key,
+            )
+    except TutorError:
+        _save_failed_usage(db, tutor, student.id, session_id=None)
+        raise
     if key is not None:
         k = key.result()
         qs.answer_key, qs.answer_kind, qs.answer_key_status = k.answer, k.kind, k.status
+    _save_usage(qs, tutor, first)  # the answer key call, if it finished after the nudge
     db.commit()
     return qs
 
@@ -98,6 +107,19 @@ def take_action(
     if action.type != "explain" and qs.status != "open":
         raise ActionNotAllowed(f"this question is finished ({qs.status}); start a new session")
 
+    tutor = tutor.with_meter(UsageMeter())
+    try:
+        new = _act(qs, tutor, rules, action)
+    except TutorError:
+        _save_failed_usage(db, tutor, student.id, session_id=qs.id)
+        raise
+    db.commit()
+    return qs, new
+
+
+def _act(
+    qs: QuestionSession, tutor: Tutor, rules: LadderRules, action: ActionRequest
+) -> list[SessionTurn]:
     new: list[SessionTurn] = []
     if action.type == "hint":
         new.append(
@@ -194,9 +216,7 @@ def take_action(
                 ),
             )
         )
-
-    db.commit()
-    return qs, new
+    return new
 
 
 def _run(
@@ -245,7 +265,35 @@ def _run(
         object_session(qs).add(
             SafetyFlag(turn=turn, session=qs, student_id=qs.student_id, student_input=student_input)
         )
+    _save_usage(qs, tutor, turn)
     return turn
+
+
+def _save_usage(qs: QuestionSession, tutor: Tutor, turn: SessionTurn) -> None:
+    """Store the model calls made since the last save, linked to this turn. Saved in the same
+    commit as the turn."""
+    if tutor.meter is None:
+        return
+    UsageRepository(object_session(qs)).add_calls(
+        tutor.meter.drain(),
+        provider=tutor.provider_name,
+        student_id=qs.student_id,
+        session_id=qs.id,
+        turn=turn,
+    )
+
+
+def _save_failed_usage(db: Session, tutor: Tutor, student_id, session_id) -> None:
+    """A model call failed, so the action is rolled back (usage rows of its earlier turns
+    too), but the calls that did succeed were still paid for: save them all again on their
+    own, without a turn."""
+    calls = tutor.meter.every() if tutor.meter else []
+    db.rollback()
+    if calls:
+        UsageRepository(db).add_calls(
+            calls, provider=tutor.provider_name, student_id=student_id, session_id=session_id
+        )
+        db.commit()
 
 
 AFTER_WRONG_ANSWER = (

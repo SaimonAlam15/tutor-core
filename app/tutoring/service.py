@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 import time
 from concurrent.futures import Future
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import ValidationError
 
 from tutor_core.guard import AnswerKey, find_leak, make_answer_key
 from tutor_core.providers import Provider
 from tutor_core.tutor import tutor_turn
+from tutor_core.usage import UsageMeter, metered
 from tutor_core.verify import verify_solution
 
 from .schemas import TutorReply, TutorTurnRequest, Verification
@@ -80,6 +81,16 @@ class Tutor:
     verify_solutions: bool = False
     second_solver: Provider | None = None
     guard_hints: bool = False
+    meter: UsageMeter | None = None  # set by with_meter: records every model call's tokens
+
+    def with_meter(self, meter: UsageMeter) -> Tutor:
+        """A copy whose model calls (tutor steps, answer key, second solve) are all counted."""
+        return replace(
+            self,
+            provider=metered(self.provider, meter),
+            second_solver=metered(self.second_solver, meter),
+            meter=meter,
+        )
 
     def step(
         self,
