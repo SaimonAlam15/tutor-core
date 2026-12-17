@@ -37,6 +37,7 @@ def start_session(
         student_id=student.id,
         subject=data.subject,
         grade=student.grade,
+        board=student.board,
         question=data.question,
         language=student.language,
         interests=student.interests,
@@ -236,6 +237,7 @@ def _run(
         message,
         grade=qs.grade,
         step=step,
+        board=qs.board,
         subject=qs.subject,
         question=qs.question,
         answer_key=answer_key,
@@ -260,6 +262,8 @@ def _run(
         guard=result.guard,
     )
     qs.turns.append(turn)
+    if result.reply.flags.above_level:
+        qs.above_level = True  # stays set: the question is the same for the whole session
     if result.reply.flags.safety_concern:
         # saved in the same commit as the turn, for a human to review
         object_session(qs).add(
@@ -344,6 +348,7 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
         attempts_used=qs.attempts_used,
         attempts_left=max(0, rules.max_attempts - qs.attempts_used) if qs.status == "open" else 0,
         hints_given=qs.hints_given,
+        above_level=qs.above_level,
         can_request_solution=qs.status == "open"
         and can_request_solution(rules, qs.attempts_used, qs.hints_given),
         created_at=qs.created_at,

@@ -53,6 +53,7 @@ class SessionSummary(BaseModel):
     attempts_used: int
     attempts_left: int
     hints_given: int
+    above_level: bool = False  # the question needs maths from a later grade
     can_request_solution: bool
     created_at: datetime
 

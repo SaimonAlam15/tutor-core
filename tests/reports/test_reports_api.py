@@ -7,7 +7,9 @@ from app.sessions.models import QuestionSession, SessionTurn
 from tests.fakes import ScriptedProvider
 
 
-def _add_session(db_factory, student_id, *, status, tags, attempts=1, hints=0, ago=timedelta()):
+def _add_session(
+    db_factory, student_id, *, status, tags, attempts=1, hints=0, ago=timedelta(), above=False
+):
     """A finished session straight in the database, so the numbers are under our control."""
     with db_factory() as db:
         qs = QuestionSession(
@@ -20,6 +22,7 @@ def _add_session(db_factory, student_id, *, status, tags, attempts=1, hints=0, a
             status=status,
             attempts_used=attempts,
             hints_given=hints,
+            above_level=above,
             created_at=datetime.now(UTC) - ago,
         )
         qs.turns.append(
@@ -58,6 +61,23 @@ def test_weekly_report_counts_the_last_seven_days(family, db_factory):
     ]
     assert len(rep["by_day"]) == 7 and rep["by_day"][-1]["sessions"] == 4
     assert len(rep["recent"]) == 4
+    assert (rep["beyond_grade"], rep["beyond_grade_topics"]) == (0, [])
+
+
+def test_report_counts_topics_beyond_the_childs_grade(family, db_factory):
+    client, parent, _, child_id = family()
+    _add_session(db_factory, child_id, status="solved", tags=["Vectors"], above=True)
+    _add_session(db_factory, child_id, status="open", tags=["vectors", "speed"], above=True)
+    _add_session(db_factory, child_id, status="solved", tags=["ratio"])
+    _add_session(
+        db_factory, child_id, status="solved", tags=["calculus"], above=True, ago=timedelta(days=10)
+    )
+
+    rep = client.get(f"/parents/me/children/{child_id}/report", headers=parent).json()
+
+    assert rep["beyond_grade"] == 2  # the 10-day-old one is outside the week
+    assert rep["beyond_grade_topics"] == ["vectors", "speed"]
+    assert [s["above_level"] for s in rep["recent"]] == [False, True, True]
 
 
 def test_days_follow_the_parents_frequency_or_the_query(family, db_factory):

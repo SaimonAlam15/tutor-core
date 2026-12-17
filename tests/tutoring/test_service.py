@@ -68,3 +68,20 @@ def test_bad_model_output_raises_tutor_error(provider):
     with pytest.raises(TutorError) as exc:
         run_turn(make_tutor(provider), req())
     assert "rate limited" not in str(exc.value)
+
+
+def test_board_names_the_curriculum():
+    p = FixedProvider(reply())
+    run_turn(make_tutor(p), req(grade=8, board="edexcel"))
+    assert "Board / curriculum: Pearson Edexcel iLowerSecondary" in p.calls[0][0]
+    run_turn(make_tutor(p), req(grade=10, board="cambridge"))
+    assert "Board / curriculum: Cambridge IGCSE / O Level" in p.calls[1][0]
+    run_turn(make_tutor(p), req(grade=7))  # no board: a guess from the grade, as before
+    assert "Board / curriculum: Cambridge Lower Secondary" in p.calls[2][0]
+
+
+def test_above_level_flag_is_kept():
+    flags = {"safety_concern": False, "above_level": True}
+    result = run_turn(make_tutor(FixedProvider(reply(step="nudge", flags=flags))), req())
+    assert result.reply.flags.above_level is True
+    assert result.reply.flags.safety_concern is False

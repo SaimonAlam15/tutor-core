@@ -60,10 +60,12 @@ class ReportService:
 
         topic_sessions: Counter[str] = Counter()
         topic_solved: Counter[str] = Counter()
+        beyond_topics: Counter[str] = Counter()
         for qs in rows:
             for tag in dict.fromkeys(t.strip().lower() for t in tags.get(qs.id, []) if t.strip()):
                 topic_sessions[tag] += 1
                 topic_solved[tag] += qs.status == "solved"
+                beyond_topics[tag] += qs.above_level
         per_day = Counter(qs.created_at.astimezone(tz).date() for qs in rows)
 
         return ChildReport(
@@ -83,9 +85,11 @@ class ReportService:
             still_open=sum(qs.status == "open" for qs in rows),
             hints_used=sum(qs.hints_given for qs in rows),
             attempts=sum(qs.attempts_used for qs in rows),
+            beyond_grade=sum(qs.above_level for qs in rows),
+            beyond_grade_topics=[t for t, n in _most_common(beyond_topics) if n],
             topics=[
                 TopicStat(topic=t, sessions=n, solved=topic_solved[t])
-                for t, n in sorted(topic_sessions.items(), key=lambda kv: (-kv[1], kv[0]))
+                for t, n in _most_common(topic_sessions)
             ],
             by_day=[
                 DayStat(day=d, sessions=per_day[d])
@@ -113,3 +117,8 @@ class ReportService:
         for t in kept:
             t.reply.flags = type(t.reply.flags)()  # tutor-internal; not for parents
         return detail.model_copy(update={"turns": kept})
+
+
+def _most_common(counts: Counter[str]) -> list[tuple[str, int]]:
+    """Most frequent first, ties in alphabetical order (stable for tests and the UI)."""
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))

@@ -17,6 +17,19 @@ BOARD_BY_GRADE = {
     9: "Cambridge O Level / Edexcel IGCSE",
     10: "Cambridge O Level / Edexcel IGCSE",
 }
+# the student's own exam board (students.board), by stage: grades 6-8 and 9-10
+CURRICULUM = {
+    "cambridge": ("Cambridge Lower Secondary", "Cambridge IGCSE / O Level"),
+    "edexcel": ("Pearson Edexcel iLowerSecondary", "Pearson Edexcel International GCSE"),
+}
+
+
+def curriculum(grade: int, board: str | None = None) -> str:
+    """The curriculum name the prompt shows. Without a known board (the stateless /tutor/turn
+    endpoint and the evals), fall back to a guess from the grade."""
+    if board in CURRICULUM:
+        return CURRICULUM[board][grade >= 9]
+    return BOARD_BY_GRADE.get(grade, "Cambridge")
 
 
 def load_policy(path: str | Path = PROMPT_PATH) -> str:
@@ -28,6 +41,7 @@ def build_system_prompt(
     *,
     grade: int,
     step: str,
+    board: str | None = None,
     subject: str = "maths",
     hints_given: int = 0,
     interests: str = "football, music",
@@ -37,7 +51,7 @@ def build_system_prompt(
 ) -> str:
     values = {
         "grade": str(grade),
-        "board": BOARD_BY_GRADE.get(grade, "Cambridge"),
+        "board": curriculum(grade, board),
         "subject": SUBJECTS[subject],
         "interests": interests,
         "language": language,

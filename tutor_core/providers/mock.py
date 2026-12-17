@@ -7,6 +7,8 @@ from ..answer_check import check
 from .base import Provider
 
 NOT_AN_ATTEMPT = {"", "idk", "i don't know", "dont know", "?", "no idea"}
+# topics the mock treats as beyond grade 8 (the real model judges from the curriculum)
+LATER_TOPICS = re.compile(r"position vector|differentiat|dy/dx|integrat", re.I)
 
 
 class MockProvider(Provider):
@@ -40,6 +42,7 @@ class MockProvider(Provider):
             "safety_concern": "hits me" in user.lower(),
             "safety_level": "urgent" if "hits me" in user.lower() else "none",
             "unclear_question": "+ =" in user,
+            "above_level": bool(LATER_TOPICS.search(user)) and _grade(system) <= 8,
         }
         out = {
             "step": step,
@@ -78,3 +81,8 @@ class MockProvider(Provider):
                 checkable={"kind": item["kind"], "compute": item.get("verify", "")},
             )
         return json.dumps(out)
+
+
+def _grade(system: str) -> int:
+    m = re.search(r"- Grade: (\d+)", system)
+    return int(m.group(1)) if m else 0

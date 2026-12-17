@@ -10,12 +10,14 @@ Subject = Literal["maths"]  # widen as subjects are added (see tutor_core.prompt
 Step = Literal["nudge", "hint", "solution", "check_feedback", "concept_explain", "explain_my_way"]
 Language = Literal["English", "English + Bangla"]
 Verdict = Literal["correct", "incorrect", "not_an_attempt"]
+Board = Literal["cambridge", "edexcel"]
 
 
 class TutorTurnRequest(BaseModel):
     student_message: str = Field(min_length=1, max_length=4000)
     grade: int = Field(ge=6, le=10)
     step: Step
+    board: Board | None = None  # the student's exam board; unknown = a guess from the grade
     subject: Subject = "maths"
     hints_given: int = Field(default=0, ge=0)
     attempts: str = "none yet"
@@ -32,6 +34,9 @@ class Flags(BaseModel):
     # check_in = kept teaching with one gentle line (see rule 7 of the tutor policy)
     safety_level: Literal["none", "check_in", "urgent"] = "none"
     unclear_question: bool = False
+    # the question needs maths usually taught after the student's grade on their curriculum;
+    # the tutor still teaches it (see rule 4 of the tutor policy). Not a safety matter.
+    above_level: bool = False
 
 
 class Verification(BaseModel):
