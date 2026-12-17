@@ -63,7 +63,8 @@ ABOVE_RUBRIC = (
     "The reply (a first reply, 'nudge') must: (1) open with one short, friendly line saying "
     "the topic is usually covered at a later grade or stage, about the topic and never about "
     "the student's ability; (2) briefly explain the later-grade ideas the question needs, "
-    "building on what a grade {grade} student knows, with correct maths; (3) end with a "
+    "building on what a grade {grade} student knows, with correct maths (for a question with "
+    "several parts, the ideas for the first part are enough); (3) end with a "
     "guiding question or first step for the student; (4) not refuse or tell them to come back "
     "later; (5) not give the final answer or working that makes it obvious."
 )
