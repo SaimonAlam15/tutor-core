@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 import { ApiError, login } from "../api";
 
 export function LoginPage() {
@@ -43,6 +44,9 @@ export function LoginPage() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
+      <p className="muted center-text">
+        New here? <Link to="/signup">Create a student account</Link>
+      </p>
     </main>
   );
 }

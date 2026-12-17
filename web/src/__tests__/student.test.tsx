@@ -1,0 +1,265 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../App";
+import type { SessionDetail, TurnView } from "../types";
+
+const token = (role: string) => `x.${btoa(JSON.stringify({ role }))}.y`;
+const T0 = "2026-12-17T09:00:00Z";
+
+const reply = (step: string, message: string, extra: object = {}) => ({
+  step,
+  message,
+  flags: { safety_concern: false, off_topic: false, safety_level: "none" },
+  ...extra,
+});
+const turn = (position: number, action: string, input: string | null, r: object, at = T0) =>
+  ({ position, action, student_input: input, step: "nudge", reply: r, created_at: at }) as TurnView;
+
+const session: SessionDetail = {
+  id: "sess1",
+  subject: "maths",
+  grade: 8,
+  question: "Solve 3x + 5 = 20",
+  status: "open",
+  attempts_used: 0,
+  attempts_left: 3,
+  hints_given: 0,
+  can_request_solution: false,
+  created_at: T0,
+  turns: [turn(0, "start", null, reply("nudge", "What could you do to both sides of $3x + 5 = 20$?"))],
+};
+
+type Handler = (url: string, init?: RequestInit) => [number, unknown];
+let handler: Handler;
+const calls: { url: string; init?: RequestInit }[] = [];
+
+beforeEach(() => {
+  calls.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      const [status, body] = handler(url, init);
+      return new Response(JSON.stringify(body), { status });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const bodyOf = (url: string) => JSON.parse(calls.find((c) => c.url === url && c.init?.body)!.init!.body as string);
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+/** Signed in as a student; `routes` answers the API calls after /auth/refresh. */
+function asStudent(routes: Handler) {
+  handler = (url, init) =>
+    url === "/auth/refresh" ? [200, { access_token: token("student") }] : routes(url, init);
+}
+
+describe("student sign up", () => {
+  it("registers with a username and lands on the home screen", async () => {
+    let signedUp = false;
+    handler = (url) => {
+      if (url === "/auth/refresh") return [401, { detail: "no cookie" }];
+      if (url === "/students/register") {
+        signedUp = true;
+        return [201, { access_token: token("student") }];
+      }
+      if (url === "/sessions" && signedUp) return [200, []];
+      return [404, {}];
+    };
+    renderAt("/signup");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your name"), "Rafi");
+    await user.selectOptions(screen.getByLabelText("Grade"), "9");
+    await user.type(screen.getByLabelText(/^Things you like/), "cricket");
+    await user.type(screen.getByLabelText("Username"), "rafi_9");
+    await user.type(screen.getByLabelText(/^Password/), "longenough");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByText(/Ask your first question/)).toBeInTheDocument();
+    expect(bodyOf("/students/register")).toEqual({
+      display_name: "Rafi",
+      grade: 9,
+      board: "cambridge",
+      language: "English",
+      interests: "cricket",
+      username: "rafi_9",
+      password: "longenough",
+    });
+  });
+
+  it("shows the server's message when the login is taken", async () => {
+    handler = (url) =>
+      url === "/students/register" ? [409, { detail: "username already registered" }] : [401, {}];
+    renderAt("/signup");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your name"), "Rafi");
+    await user.type(screen.getByLabelText("Username"), "rafi");
+    await user.type(screen.getByLabelText(/^Password/), "longenough");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("username already registered");
+  });
+});
+
+describe("student home and tutor chat", () => {
+  it("starts a session and shows the tutor's first reply with rendered maths", async () => {
+    asStudent((url, init) => {
+      if (url === "/sessions" && init?.method === "POST") return [201, session];
+      if (url === "/sessions") return [200, []];
+      return [404, {}];
+    });
+    const { container } = renderAt("/");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your question"), "Solve 3x + 5 = 20");
+    await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
+
+    expect(await screen.findByText(/What could you do to both sides/)).toBeInTheDocument();
+    expect(container.querySelector(".bubble.tutor .katex")).not.toBeNull();
+    expect(bodyOf("/sessions")).toEqual({ question: "Solve 3x + 5 = 20", subject: "maths" });
+    // only one request for the session: the new session came along with the navigation
+    expect(calls.filter((c) => c.url === "/sessions/sess1")).toHaveLength(0);
+    expect(screen.getByText("3 tries left")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show solution" })).toBeNull();
+  });
+
+  it("lists past sessions with their status", async () => {
+    asStudent((url) =>
+      url === "/sessions" ? [200, [{ ...session, status: "solved" }]] : [404, {}],
+    );
+    renderAt("/");
+    expect(await screen.findByText("Solve 3x + 5 = 20")).toBeInTheDocument();
+    expect(screen.getByText("Solved")).toHaveClass("pill");
+  });
+
+  it("checks a wrong answer and shows the hint the server added, without a fake request", async () => {
+    asStudent((url) => {
+      if (url === "/sessions/sess1") return [200, session];
+      if (url === "/sessions/sess1/actions") {
+        return [
+          200,
+          {
+            session: { ...session, attempts_used: 1, attempts_left: 2, hints_given: 1 },
+            turns: [
+              turn(1, "answer", "x = 6", reply("check_feedback", "Not quite.", { answer_verdict: "incorrect" }), "t1"),
+              turn(2, "hint", null, reply("hint", "Subtract 5 from both sides first."), "t1"),
+            ],
+          },
+        ];
+      }
+      return [404, {}];
+    });
+    renderAt("/s/sess1");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your answer"), "x = 6");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+
+    expect(await screen.findByText("Subtract 5 from both sides first.")).toBeInTheDocument();
+    expect(screen.getByText("Not quite", { selector: ".verdict" })).toBeInTheDocument();
+    expect(bodyOf("/sessions/sess1/actions")).toEqual({ type: "answer", text: "x = 6" });
+    const studentSaid = [...document.querySelectorAll(".bubble.student")].map((b) => b.textContent);
+    expect(studentSaid).toEqual(["x = 6"]); // no "Can I have a hint?" for the automatic hint
+    expect(screen.getByText("2 tries left")).toBeInTheDocument();
+  });
+
+  it("asks for a hint and an explanation in the student's chosen style", async () => {
+    let n = 0;
+    asStudent((url) => {
+      if (url === "/sessions/sess1") return [200, session];
+      if (url === "/sessions/sess1/actions") {
+        n += 1;
+        return [200, { session, turns: [turn(n, n === 1 ? "hint" : "explain", n === 1 ? null : "in Bangla", reply("hint", `reply ${n}`), `t${n}`)] }];
+      }
+      return [404, {}];
+    });
+    renderAt("/s/sess1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Hint" }));
+    expect(await screen.findByText("reply 1")).toBeInTheDocument();
+    expect(screen.getByText("Can I have a hint?")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Explain differently" }));
+    await user.click(screen.getByRole("button", { name: "in Bangla" }));
+    expect(await screen.findByText("reply 2")).toBeInTheDocument();
+    expect(screen.getByText("Can you explain it in Bangla?")).toBeInTheDocument();
+    const sent = calls.filter((c) => c.url === "/sessions/sess1/actions").map((c) => JSON.parse(c.init!.body as string));
+    expect(sent).toEqual([{ type: "hint" }, { type: "explain", text: "in Bangla" }]);
+  });
+
+  it("offers the solution only once the ladder allows it, then ends the session", async () => {
+    const unlocked = { ...session, attempts_used: 2, can_request_solution: true };
+    asStudent((url) => {
+      if (url === "/sessions/sess1") return [200, unlocked];
+      if (url === "/sessions/sess1/actions") {
+        return [200, {
+          session: { ...unlocked, status: "solution_shown", can_request_solution: false, attempts_left: 0 },
+          turns: [turn(1, "solution", null, reply("solution", "$x = 5$"), "t1")],
+        }];
+      }
+      return [404, {}];
+    });
+    renderAt("/s/sess1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Show solution" }));
+    expect(await screen.findByText(/Here's the full solution/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your answer")).toBeNull();
+    expect(screen.getByRole("link", { name: "Ask another question" })).toBeInTheDocument();
+  });
+
+  it("shows the help card under an urgent safety reply", async () => {
+    asStudent((url) =>
+      url === "/sessions/sess1"
+        ? [200, { ...session, turns: [turn(0, "start", null, reply("nudge", "I'm really sorry.", {
+            flags: { safety_concern: true, off_topic: false, safety_level: "urgent" } }))] }]
+        : [404, {}],
+    );
+    renderAt("/s/sess1");
+    const card = await screen.findByRole("note");
+    expect(within(card).getByRole("link", { name: "1098" })).toHaveAttribute("href", "tel:1098");
+  });
+
+  it("shows the server's reason when an action is refused", async () => {
+    asStudent((url) => {
+      if (url === "/sessions/sess1") return [200, session];
+      return [409, { detail: "this question is finished (solved); start a new session" }];
+    });
+    renderAt("/s/sess1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Hint" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("this question is finished");
+  });
+});
+
+describe("student profile", () => {
+  it("saves only the changed fields and creates a parent invite link", async () => {
+    const profile = { id: "s1", display_name: "Rafi", grade: 8, board: "cambridge", language: "English", interests: "" };
+    asStudent((url, init) => {
+      if (url === "/students/me" && init?.method === "PATCH") return [200, { ...profile, grade: 9 }];
+      if (url === "/students/me") return [200, profile];
+      if (url === "/invites") return [201, { token: "tok123", invitee_role: "parent", expires_at: T0 }];
+      return [404, {}];
+    });
+    renderAt("/profile");
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Grade"), "9");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("button", { name: "Saved" })).toBeInTheDocument();
+    expect(bodyOf("/students/me")).toEqual({ grade: 9 });
+
+    await user.click(screen.getByRole("button", { name: "Create invite link" }));
+    expect(await screen.findByLabelText("Invite link")).toHaveValue(
+      `${window.location.origin}/app/invite/tok123`,
+    );
+  });
+});

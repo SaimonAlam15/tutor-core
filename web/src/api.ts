@@ -45,6 +45,12 @@ async function detailOf(res: Response): Promise<string> {
   try {
     const body = await res.json();
     if (typeof body.detail === "string") return body.detail;
+    // FastAPI validation errors: [{loc, msg, ...}, ...]
+    if (Array.isArray(body.detail)) {
+      return body.detail
+        .map((e: { msg?: string }) => (e.msg ?? "").replace(/^Value error, /, ""))
+        .join(". ");
+    }
     return JSON.stringify(body.detail ?? body);
   } catch {
     return res.statusText;
@@ -57,6 +63,19 @@ export async function login(loginName: string, password: string): Promise<void> 
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     body: JSON.stringify({ login: loginName, password }),
+  });
+  if (!res.ok) throw new ApiError(res.status, await detailOf(res));
+  setAccessToken((await res.json()).access_token);
+}
+
+/** POST a registration body to an endpoint that signs the new account in (returns the same
+ * token response as /auth/login and sets the refresh cookie). */
+export async function register(path: string, body: unknown): Promise<void> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new ApiError(res.status, await detailOf(res));
   setAccessToken((await res.json()).access_token);
