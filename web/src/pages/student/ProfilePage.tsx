@@ -1,11 +1,10 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, api, logout } from "../../api";
-import { formatTime } from "../../format";
+import { InviteLinkPanel } from "../../components/InviteLinkPanel";
 import {
   BOARDS,
   type Board,
   GRADES,
-  type InviteCreated,
   type Language,
   LANGUAGES,
   type StudentProfile,
@@ -13,62 +12,6 @@ import {
 
 function errorText(err: unknown): string {
   return err instanceof ApiError ? err.detail : "Could not reach the server.";
-}
-
-function InviteParent() {
-  const [invite, setInvite] = useState<InviteCreated | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const link = invite ? `${window.location.origin}/app/invite/${invite.token}` : "";
-
-  async function create() {
-    setBusy(true);
-    setError(null);
-    try {
-      setInvite(await api<InviteCreated>("/invites", { method: "POST" }));
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function share() {
-    if (navigator.share) {
-      await navigator.share({ title: "Join me on Tutor", url: link }).catch(() => {});
-    } else {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    }
-  }
-
-  return (
-    <section className="panel">
-      <h2>Invite a parent</h2>
-      <p className="muted small">
-        A linked parent gets a report of what you've practised. They don't see anything until they
-        accept your link.
-      </p>
-      {invite ? (
-        <>
-          <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
-          <p className="small muted">Works once, until {formatTime(invite.expires_at)}.</p>
-          <button onClick={share}>{copied ? "Copied" : "Share link"}</button>
-        </>
-      ) : (
-        <button onClick={create} disabled={busy}>
-          {busy ? "Creating…" : "Create invite link"}
-        </button>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
-  );
 }
 
 export function ProfilePage() {
@@ -185,7 +128,10 @@ export function ProfilePage() {
         </button>
       </form>
 
-      <InviteParent />
+      <InviteLinkPanel
+        title="Invite a parent"
+        description="A linked parent gets a report of what you've practised. They don't see anything until they accept your link."
+      />
 
       <button className="secondary wide" onClick={() => logout()}>
         Sign out

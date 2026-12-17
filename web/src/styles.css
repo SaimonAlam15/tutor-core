@@ -113,3 +113,22 @@ button.wide { width: 100%; }
 .explain-picker { margin-top: 10px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .chip { background: #fff; color: var(--blue); border-radius: 18px; padding: 6px 14px; min-height: 36px; }
+
+/* --- invite + parent app --- */
+.stack { display: grid; gap: 8px; }
+.stack > .button, .stack > button { justify-content: center; width: 100%; }
+a.button.primary { background: var(--blue); color: #fff; }
+.top-gap { margin-top: 16px; }
+.invite { margin: 8vh auto 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.stat { display: flex; flex-direction: column; }
+.stat-value { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+.stat-label { font-size: 0.85rem; color: var(--muted); }
+.day-bars-figure { margin: 8px 0; }
+.day-bars { display: flex; align-items: flex-end; gap: 2px; height: 72px; border-bottom: 1px solid var(--border); }
+.day-bar-slot { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.day-bar-slot:hover .day-bar { background: #163a5c; }
+.day-bar { width: 100%; max-width: 14px; margin: 0 auto; background: var(--blue); border-radius: 4px 4px 0 0; }
+.topics li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.topics li:last-child { border-bottom: none; }
+.bottom-gap { margin-bottom: 16px; }

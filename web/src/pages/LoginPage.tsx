@@ -46,6 +46,8 @@ export function LoginPage() {
       </form>
       <p className="muted center-text">
         New here? <Link to="/signup">Create a student account</Link>
+        <br />
+        Parent? <Link to="/signup/parent">Create a parent account</Link>
       </p>
     </main>
   );

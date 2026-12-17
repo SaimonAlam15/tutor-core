@@ -121,3 +121,52 @@ export interface InviteCreated {
   invitee_role: string;
   expires_at: string;
 }
+
+// --- parent app: mirrors app/parents/schemas.py and app/reports/schemas.py ---
+
+export type ReportFrequency = "daily" | "weekly" | "monthly" | "off";
+
+export const REPORT_FREQUENCIES: { value: ReportFrequency; label: string }[] = [
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "off", label: "Off" },
+];
+
+export interface ParentProfile {
+  id: string;
+  display_name: string;
+  report_frequency: ReportFrequency;
+}
+
+export interface InvitePreview {
+  inviter_name: string;
+  inviter_role: "student" | "parent";
+  invitee_role: "student" | "parent";
+  expires_at: string;
+}
+
+export interface InviteAccepted {
+  parent_id: string;
+  student_id: string;
+  linked_with: string;
+}
+
+export interface ChildReport {
+  student_id: string;
+  display_name: string;
+  grade: number;
+  days: number;
+  since: string;
+  until: string;
+  sessions: number;
+  solved: number;
+  solved_first_try: number;
+  solution_shown: number;
+  still_open: number;
+  hints_used: number;
+  attempts: number;
+  topics: { topic: string; sessions: number; solved: number }[];
+  by_day: { day: string; sessions: number }[];
+  recent: SessionSummary[];
+}

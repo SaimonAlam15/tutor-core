@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { logout, refresh } from "./api";
 import { useAuth } from "./auth";
 import { FlagDetailPage } from "./pages/admin/FlagDetailPage";
 import { FlagQueuePage } from "./pages/admin/FlagQueuePage";
+import { pendingInvite } from "./invite";
+import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
+import { AddChildPage } from "./pages/parent/AddChildPage";
+import { ChildPage } from "./pages/parent/ChildPage";
+import { ChildSessionPage } from "./pages/parent/ChildSessionPage";
+import { ParentHomePage } from "./pages/parent/ParentHomePage";
+import { ParentProfilePage } from "./pages/parent/ParentProfilePage";
+import { ParentSignupPage } from "./pages/ParentSignupPage";
 import { SignupPage } from "./pages/SignupPage";
 import { HomePage } from "./pages/student/HomePage";
 import { ProfilePage } from "./pages/student/ProfilePage";
@@ -18,9 +26,29 @@ function AdminOnly({ role }: { role: string | null }) {
   );
 }
 
+/** Where an unknown path (e.g. /signup just after signing up) goes: the pending invite if
+ * there is one, else home. */
+function Fallback({ home = "/" }: { home?: string }) {
+  const token = pendingInvite();
+  return <Navigate to={token ? `/invite/${token}` : home} replace />;
+}
+
+/** After signing in or signing up from an invite link, go back to the invite to accept it. */
+function PendingInviteRedirect() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const token = pendingInvite();
+    if (token && !pathname.startsWith("/invite/")) navigate(`/invite/${token}`, { replace: true });
+    // only when the signed-in app first opens
+  }, []);
+  return null;
+}
+
 function AdminApp() {
   return (
     <>
+      <PendingInviteRedirect />
       <header className="topbar">
         <Link to="/admin/safety" className="brand">
           Tutor admin
@@ -33,7 +61,8 @@ function AdminApp() {
         <Routes>
           <Route path="/admin/safety" element={<FlagQueuePage />} />
           <Route path="/admin/safety/:flagId" element={<FlagDetailPage />} />
-          <Route path="*" element={<Navigate to="/admin/safety" replace />} />
+          <Route path="/invite/:token" element={<InvitePage />} />
+          <Route path="*" element={<Fallback home="/admin/safety" />} />
         </Routes>
       </main>
     </>
@@ -43,6 +72,7 @@ function AdminApp() {
 function StudentApp() {
   return (
     <>
+      <PendingInviteRedirect />
       <header className="topbar">
         <Link to="/" className="brand">
           Tutor
@@ -59,31 +89,40 @@ function StudentApp() {
           <Route path="/" element={<HomePage />} />
           <Route path="/s/:sessionId" element={<SessionPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/admin/*" element={<AdminOnly role="student" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Fallback />} />
         </Routes>
       </main>
     </>
   );
 }
 
-/** Placeholder until the parent screens (sign up, children, reports) land. */
 function ParentApp() {
   return (
     <>
+      <PendingInviteRedirect />
       <header className="topbar">
-        <span className="brand">Tutor for parents</span>
-        <button className="link" onClick={() => logout()}>
-          Sign out
-        </button>
+        <Link to="/" className="brand">
+          Tutor for parents
+        </Link>
+        <nav className="topnav">
+          <NavLink to="/" end>
+            Children
+          </NavLink>
+          <NavLink to="/profile">Profile</NavLink>
+        </nav>
       </header>
       <main>
         <Routes>
+          <Route path="/" element={<ParentHomePage />} />
+          <Route path="/children/new" element={<AddChildPage />} />
+          <Route path="/child/:childId" element={<ChildPage />} />
+          <Route path="/child/:childId/s/:sessionId" element={<ChildSessionPage />} />
+          <Route path="/profile" element={<ParentProfilePage />} />
+          <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/admin/*" element={<AdminOnly role="parent" />} />
-          <Route
-            path="*"
-            element={<p className="notice">The parent screens are coming soon.</p>}
-          />
+          <Route path="*" element={<Fallback />} />
         </Routes>
       </main>
     </>
@@ -94,6 +133,15 @@ function SignedOut() {
   return (
     <Routes>
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/signup/parent" element={<ParentSignupPage />} />
+      <Route
+        path="/invite/:token"
+        element={
+          <main>
+            <InvitePage />
+          </main>
+        }
+      />
       <Route path="*" element={<LoginPage />} />
     </Routes>
   );

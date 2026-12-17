@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { Transcript } from "../../components/Transcript";
 import { MathText } from "../../MathText";
 import type {
   ActionResponse,
@@ -12,57 +13,10 @@ import type {
 
 const EXPLAIN_STYLES = ["more simply", "step by step", "with a real-life example", "in Bangla"];
 
-/** What the student did to get this turn, shown as their chat bubble. null = no bubble: the
- * opening turn (the question is shown above) and the follow-up the server adds itself after a
- * wrong answer. That follow-up is saved in the same transaction as the answer, so it has the
- * same created_at (Postgres now() is the transaction's start time). */
-function studentBubble(turn: TurnView, prev: TurnView | undefined): string | null {
-  switch (turn.action) {
-    case "answer":
-      return turn.student_input;
-    case "explain":
-      return `Can you explain it ${turn.student_input ?? "differently"}?`;
-    case "hint":
-    case "solution":
-      if (prev?.action === "answer" && prev.created_at === turn.created_at) return null;
-      return turn.action === "hint" ? "Can I have a hint?" : "Show me the solution, please.";
-    default:
-      return null;
-  }
-}
-
 function pendingBubble(type: ActionType, text: string): string {
   if (type === "answer") return text;
   if (type === "explain") return `Can you explain it ${text}?`;
   return type === "hint" ? "Can I have a hint?" : "Show me the solution, please.";
-}
-
-function HelpCard() {
-  return (
-    <aside className="help-card" role="note">
-      <strong>You don't have to deal with this alone.</strong>
-      <p>
-        If you are in danger right now, call <a href="tel:999">999</a>. To talk to someone, call
-        the Child Helpline on <a href="tel:1098">1098</a> (free, any time). You can also talk to a
-        parent, teacher or another adult you trust.
-      </p>
-    </aside>
-  );
-}
-
-function TutorBubble({ turn }: { turn: TurnView }) {
-  const { reply } = turn;
-  return (
-    <li className="bubble tutor">
-      {reply.answer_verdict === "correct" && <span className="verdict correct">Correct!</span>}
-      {reply.answer_verdict === "incorrect" && <span className="verdict wrong">Not quite</span>}
-      <MathText text={reply.message} />
-      {reply.verification?.status === "unverified" && (
-        <p className="small muted">Double-check this one with your teacher.</p>
-      )}
-      {reply.flags.safety_level === "urgent" && <HelpCard />}
-    </li>
-  );
 }
 
 export function SessionPage() {
@@ -140,27 +94,19 @@ export function SessionPage() {
         <MathText text={session.question} />
       </section>
 
-      <ul className="chat-list" aria-live="polite">
-        {turns.map((turn, i) => {
-          const said = studentBubble(turn, turns[i - 1]);
-          return [
-            said && (
-              <li key={`s${turn.position}`} className="bubble student">
-                <MathText text={said} />
+      <Transcript
+        turns={turns}
+        extra={
+          pending && (
+            <>
+              <li className="bubble student">
+                <MathText text={pending} />
               </li>
-            ),
-            <TutorBubble key={`t${turn.position}`} turn={turn} />,
-          ];
-        })}
-        {pending && (
-          <>
-            <li className="bubble student">
-              <MathText text={pending} />
-            </li>
-            <li className="bubble tutor thinking">The tutor is thinking…</li>
-          </>
-        )}
-      </ul>
+              <li className="bubble tutor thinking">The tutor is thinking…</li>
+            </>
+          )
+        }
+      />
 
       {error && (
         <p className="error" role="alert">
