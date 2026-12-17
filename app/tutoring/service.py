@@ -104,7 +104,7 @@ class Tutor:
         student_has_answer: bool = False,
         **prompt_values,
     ) -> TurnResult:
-        """prompt_values: hints_given, attempts, interests, language, style_request.
+        """prompt_values: board, hints_given, attempts, interests, language, style_request.
         question: the bare question, for verification and the guard (defaults to
         student_message). answer_key: the question's hidden key (or a Future of one) for the
         leak guard; student_has_answer: skip the guard (they've solved it or seen the solution)."""
@@ -258,6 +258,7 @@ def run_turn(tutor: Tutor, req: TutorTurnRequest) -> TurnResult:
         req.student_message,
         grade=req.grade,
         step=req.step,
+        board=req.board,
         subject=req.subject,
         hints_given=req.hints_given,
         attempts=req.attempts,

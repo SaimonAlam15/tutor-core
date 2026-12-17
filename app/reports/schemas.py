@@ -35,6 +35,10 @@ class ChildReport(BaseModel):
     still_open: int
     hints_used: int
     attempts: int
+    # questions that needed maths from a later grade, which the tutor taught anyway: a good
+    # sign of curiosity, shown positively ("explored topics beyond grade 8")
+    beyond_grade: int
+    beyond_grade_topics: list[str]  # their syllabus tags, most practised first
     topics: list[TopicStat]  # from the tutor's syllabus tags, most practised first
     by_day: list[DayStat]  # every day in the period, oldest first, zeros included
     recent: list[SessionSummary]  # up to 10, newest first
