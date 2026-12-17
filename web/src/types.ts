@@ -45,7 +45,13 @@ export interface FlagPage {
 export interface TutorReply {
   step: string;
   message: string;
-  flags: { safety_concern: boolean; off_topic: boolean };
+  answer_verdict?: "correct" | "incorrect" | "not_an_attempt" | null;
+  verification?: { status: "verified" | "corrected" | "unverified" | "unchecked" } | null;
+  flags: {
+    safety_concern: boolean;
+    off_topic: boolean;
+    safety_level?: "none" | "check_in" | "urgent";
+  };
 }
 
 export interface TurnView {
@@ -63,4 +69,55 @@ export interface FlagDetail extends FlagSummary {
   parents: FlagParent[];
   flagged_position: number;
   turns: TurnView[];
+}
+
+// --- student app: mirrors app/students/schemas.py and app/sessions/schemas.py ---
+
+export type Board = "cambridge" | "edexcel";
+export type Language = "English" | "English + Bangla";
+export type SessionStatus = "open" | "solved" | "solution_shown";
+export type ActionType = "hint" | "answer" | "solution" | "explain";
+
+export const BOARDS: { value: Board; label: string }[] = [
+  { value: "cambridge", label: "Cambridge" },
+  { value: "edexcel", label: "Pearson Edexcel" },
+];
+export const LANGUAGES: Language[] = ["English", "English + Bangla"];
+export const GRADES = [6, 7, 8, 9, 10];
+
+export interface StudentProfile {
+  id: string;
+  display_name: string;
+  grade: number;
+  board: Board;
+  language: Language;
+  interests: string;
+}
+
+export interface SessionSummary {
+  id: string;
+  subject: string;
+  grade: number;
+  question: string;
+  status: SessionStatus;
+  attempts_used: number;
+  attempts_left: number;
+  hints_given: number;
+  can_request_solution: boolean;
+  created_at: string;
+}
+
+export interface SessionDetail extends SessionSummary {
+  turns: TurnView[];
+}
+
+export interface ActionResponse {
+  session: SessionSummary;
+  turns: TurnView[];
+}
+
+export interface InviteCreated {
+  token: string;
+  invitee_role: string;
+  expires_at: string;
 }

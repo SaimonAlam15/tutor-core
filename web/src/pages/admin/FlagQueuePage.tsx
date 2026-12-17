@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ApiError, api } from "../api";
-import { formatTime, outcomeLabel } from "../format";
-import type { FlagPage } from "../types";
+import { ApiError, api } from "../../api";
+import { formatTime, outcomeLabel } from "../../format";
+import type { FlagPage } from "../../types";
 
 const PAGE_SIZE = 50;
 

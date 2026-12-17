@@ -1,8 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, api } from "../api";
-import { formatTime, outcomeLabel } from "../format";
-import { type FlagDetail, OUTCOMES, type ReviewOutcome } from "../types";
+import { ApiError, api } from "../../api";
+import { formatTime, outcomeLabel } from "../../format";
+import { type FlagDetail, OUTCOMES, type ReviewOutcome } from "../../types";
 
 export function FlagDetailPage() {
   const { flagId } = useParams();
