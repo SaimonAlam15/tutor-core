@@ -1,15 +1,14 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, register } from "../api";
-import { REPORT_FREQUENCIES, type ReportFrequency } from "../types";
 
 /** Parent self-registration (POST /parents/register signs the parent in). Parents always use
- * an email: reports go there. */
+ * an email: reports go there. Report frequency is left to the server default (weekly); parents
+ * change it on their profile. */
 export function ParentSignupPage() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [frequency, setFrequency] = useState<ReportFrequency>("weekly");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -22,7 +21,6 @@ export function ParentSignupPage() {
         display_name: displayName.trim(),
         email: email.trim(),
         password,
-        report_frequency: frequency,
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not reach the server.");
@@ -64,19 +62,6 @@ export function ParentSignupPage() {
             autoComplete="new-password"
             required
           />
-        </label>
-        <label>
-          Progress reports
-          <select
-            value={frequency}
-            onChange={(e) => setFrequency(e.target.value as ReportFrequency)}
-          >
-            {REPORT_FREQUENCIES.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
         </label>
         {error && (
           <p className="error" role="alert">

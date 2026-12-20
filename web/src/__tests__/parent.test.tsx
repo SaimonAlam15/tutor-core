@@ -87,7 +87,7 @@ function asParent(routes: Handler) {
 }
 
 describe("parent sign up", () => {
-  it("registers with an email and report frequency, then shows the children screen", async () => {
+  it("registers with just name, email and password (reports default to weekly on the server)", async () => {
     let signedUp = false;
     handler = (url) => {
       if (url === "/auth/refresh") return [401, {}];
@@ -103,7 +103,7 @@ describe("parent sign up", () => {
     await user.type(await screen.findByLabelText("Your name"), "Mum");
     await user.type(screen.getByLabelText("Email"), "mum@example.com");
     await user.type(screen.getByLabelText(/^Password/), "longenough");
-    await user.selectOptions(screen.getByLabelText("Progress reports"), "monthly");
+    expect(screen.queryByLabelText("Progress reports")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByText(/No children linked yet/)).toBeInTheDocument();
@@ -111,7 +111,6 @@ describe("parent sign up", () => {
       display_name: "Mum",
       email: "mum@example.com",
       password: "longenough",
-      report_frequency: "monthly",
     });
   });
 });
@@ -204,6 +203,21 @@ describe("parent app", () => {
 });
 
 describe("invite links", () => {
+  it("copies a new invite link with the Copy button", async () => {
+    asParent((url) => {
+      if (url === "/parents/me/children") return [200, []];
+      if (url === "/invites") return [201, { token: "tok9", invitee_role: "student", expires_at: T0 }];
+      return [404, {}];
+    });
+    renderAt("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Create invite link" }));
+    await user.click(await screen.findByRole("button", { name: "Copy" }));
+    // userEvent.setup() gives the page a fake clipboard we can read back
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/app/invite/tok9`);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
   const preview = {
     inviter_name: "Rafi",
     inviter_role: "student",
