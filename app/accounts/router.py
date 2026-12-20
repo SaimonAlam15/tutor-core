@@ -1,27 +1,45 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from ..core.config import Settings, get_settings
 from .deps import get_auth_service
 from .http import COOKIE_PATH, REFRESH_COOKIE, token_response
-from .schemas import LoginRequest, RefreshRequest, TokenResponse
+from .pilot import LoginThrottle, get_login_throttle
+from .schemas import LoginRequest, RefreshRequest, SignupOptions, TokenResponse
 from .service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    responses={429: {"description": "Too many failed sign-ins; see Retry-After"}},
+)
 def login(
     body: LoginRequest,
+    request: Request,
     response: Response,
     auth: AuthService = Depends(get_auth_service),
     settings: Settings = Depends(get_settings),
+    throttle: LoginThrottle = Depends(get_login_throttle),
 ) -> TokenResponse:
+    # behind a proxy, run uvicorn with --proxy-headers so this is the real client address
+    ip = request.client.host if request.client else "unknown"
+    wait = throttle.retry_after(ip, body.login, settings)
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"too many failed sign-ins; try again in {max(1, round(wait / 60))} min",
+            headers={"Retry-After": str(wait)},
+        )
     user = auth.authenticate(body.login, body.password)
     if user is None:
+        throttle.failed(ip, body.login)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong email/username or password")
+    throttle.succeeded(ip, body.login)
     access, raw = auth.issue_tokens(user)
     return token_response(response, access, raw, settings, native=body.client == "native")
 
@@ -60,3 +78,9 @@ def logout(
     if raw:
         auth.logout(raw)
     response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
+
+
+@router.get("/signup-options", response_model=SignupOptions)
+def signup_options(settings: Settings = Depends(get_settings)) -> SignupOptions:
+    """Lets the sign-up screens show the pilot code box only when it's needed."""
+    return SignupOptions(code_required=settings.signup_code is not None)

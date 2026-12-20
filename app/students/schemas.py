@@ -31,6 +31,7 @@ class StudentAccountCreate(BaseModel):
 
 class StudentRegisterRequest(StudentAccountCreate):
     client: Literal["web", "native"] = "web"
+    signup_code: str | None = Field(default=None, max_length=100)  # see SIGNUP_CODE
 
 
 class StudentProfile(BaseModel):

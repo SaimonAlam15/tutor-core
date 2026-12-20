@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, object_session
 
 from tutor_core.guard import AnswerKey
@@ -26,6 +28,29 @@ class SessionNotFound(Exception):
 
 class ActionNotAllowed(Exception):
     """The ladder doesn't allow this action now. The message is safe to show the client."""
+
+
+class DailyLimitReached(Exception):
+    """The student has started DAILY_QUESTION_LIMIT questions today. Safe to show the client."""
+
+
+def questions_today(db: Session, student: Student, timezone: str) -> int:
+    """Sessions the student started since midnight in `timezone`."""
+    midnight = datetime.now(ZoneInfo(timezone)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return db.scalar(
+        select(func.count())
+        .select_from(QuestionSession)
+        .where(QuestionSession.student_id == student.id, QuestionSession.created_at >= midnight)
+    )
+
+
+def check_daily_limit(db: Session, student: Student, limit: int, timezone: str) -> None:
+    """Raises DailyLimitReached. limit 0 = no limit."""
+    if limit and questions_today(db, student, timezone) >= limit:
+        raise DailyLimitReached(
+            f"You've asked {limit} questions today, which is the most for one day. "
+            "Come back tomorrow for more!"
+        )
 
 
 def start_session(
@@ -107,6 +132,8 @@ def take_action(
         raise SessionNotFound(session_id)
     if action.type != "explain" and qs.status != "open":
         raise ActionNotAllowed(f"this question is finished ({qs.status}); start a new session")
+    if rules.max_turns and len(qs.turns) >= rules.max_turns:
+        raise ActionNotAllowed("this question has reached its message limit; start a new session")
 
     tutor = tutor.with_meter(UsageMeter())
     try:

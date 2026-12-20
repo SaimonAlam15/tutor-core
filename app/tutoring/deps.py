@@ -4,9 +4,14 @@ from fastapi import Depends
 
 from tutor_core.providers import Provider
 
+from ..accounts.deps import require_role
+from ..accounts.models import Role
 from ..core.config import Settings, get_settings
 from ..core.llm import get_policy, get_provider, get_second_solver
 from .service import Tutor
+
+# /tutor/turn is for staff: students go through /sessions, which records usage and has caps
+get_current_admin = require_role(Role.ADMIN)
 
 
 def get_tutor(

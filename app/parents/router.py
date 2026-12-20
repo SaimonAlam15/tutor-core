@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from ..accounts.deps import get_current_user
 from ..accounts.http import token_response
 from ..accounts.models import User
+from ..accounts.pilot import signup_code_ok
 from ..accounts.schemas import TokenResponse
 from ..accounts.service import LoginTaken
 from ..core.config import Settings, get_settings
@@ -34,13 +35,14 @@ from .service import (
 router = APIRouter(prefix="/parents", tags=["parents"])
 
 _TAKEN = {409: {"description": "Email or username already registered"}}
+_GATED = {**_TAKEN, 403: {"description": "Wrong or missing pilot code"}}
 
 
 @router.post(
     "/register",
     response_model=TokenResponse,
     status_code=status.HTTP_201_CREATED,
-    responses=_TAKEN,
+    responses=_GATED,
 )
 def register(
     body: ParentRegisterRequest,
@@ -49,6 +51,8 @@ def register(
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
     """Creates a parent account and signs it in (same response as /auth/login)."""
+    if not signup_code_ok(body.signup_code, settings):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "that pilot code isn't right")
     try:
         access, raw = parents.register(body)
     except LoginTaken as exc:

@@ -227,3 +227,38 @@ def test_guard_key_is_stored_hidden_and_used(client_for, db_factory):
     detail = client.get(f"/sessions/{sid}")
     assert "answer_key" not in detail.text
     assert "36" not in _tutor_text(detail.json())
+
+
+def test_daily_question_limit(client_for):
+    client = client_for(daily_question_limit=2)
+    start(client)
+    start(client)
+
+    r = client.post("/sessions", json=START)
+
+    assert r.status_code == 429 and "2 questions today" in r.json()["detail"]
+    assert len(client.get("/sessions").json()) == 2
+
+
+def test_daily_limit_counts_each_student_separately(client_for):
+    first = client_for(daily_question_limit=1)
+    start(first)
+    assert first.post("/sessions", json=START).status_code == 429
+    start(client_for(daily_question_limit=1))
+
+
+def test_daily_limit_zero_means_no_limit(client_for):
+    client = client_for(daily_question_limit=0)
+    for _ in range(3):
+        start(client)
+
+
+def test_session_message_limit(client_for):
+    client = client_for(max_turns_per_session=3)
+    sid = start(client)["id"]  # turn 1
+    assert act(client, sid, "hint").status_code == 200  # turn 2
+    assert act(client, sid, "hint").status_code == 200  # turn 3
+
+    r = act(client, sid, "hint")
+
+    assert r.status_code == 409 and "message limit" in r.json()["detail"]

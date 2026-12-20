@@ -112,7 +112,7 @@ uv run pytest                           # session tests use the tutor_core_test 
 any other Postgres. After changing a model: `uv run alembic revision --autogenerate -m "..."`, read the
 generated file, then `uv run alembic upgrade head`.
 
-`POST /tutor/turn` runs one step of the hint ladder:
+`POST /tutor/turn` (admins only, for debugging; students use `/sessions`) runs one step of the hint ladder:
 
 ```json
 {"student_message": "Work out 2/3 + 3/4", "grade": 6, "step": "hint", "subject": "maths",
@@ -221,6 +221,29 @@ The report gives mean, median, p90 and max of the cost per question, per student
 and per student per 30 days (each student's spend scaled from their first call in the window,
 counting at least 7 days), plus totals by purpose and model and the heaviest students. Days are
 in `REPORT_TIMEZONE`.
+
+### Pilot lockdown
+
+Settings that keep a public deployment from being used (and paid for) by strangers:
+
+```
+APP_ENV=production            # refuses to start with the dev JWT secret, COOKIE_SECURE=false
+                              # or TUTOR_PROVIDER=mock
+JWT_SECRET=...                # 32+ random characters: python -c "import secrets; print(secrets.token_urlsafe(48))"
+SIGNUP_CODE=dhaka-pilot       # students and parents need it to register (case and spaces
+                              # ignored); unset = open sign-up. Parent-created children don't.
+DAILY_QUESTION_LIMIT=20       # new questions per student per day (REPORT_TIMEZONE); 0 = none
+MAX_TURNS_PER_SESSION=30      # tutor turns in one question; 0 = none
+LOGIN_MAX_FAILURES=10         # failed sign-ins per IP + login ...
+LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429 + Retry-After
+```
+
+- `GET /auth/signup-options` tells the sign-up screens whether to show the pilot code box.
+- Over the daily limit, `POST /sessions` answers 429 with a message for the student. Over the
+  turn limit, actions answer 409.
+- `POST /tutor/turn` is for admins only: it has no usage records or limits.
+- The failed sign-in counts live in the API process's memory, which is fine for one process.
+  Behind a proxy, start uvicorn with `--proxy-headers` so the limit sees the real client address.
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),

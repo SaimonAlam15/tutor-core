@@ -113,6 +113,48 @@ describe("student sign up", () => {
   });
 });
 
+describe("pilot lockdown", () => {
+  it("asks for the pilot code when the server needs one and sends it", async () => {
+    handler = (url) => {
+      if (url === "/auth/signup-options") return [200, { code_required: true }];
+      if (url === "/students/register") return [403, { detail: "that pilot code isn't right" }];
+      return [401, {}];
+    };
+    renderAt("/signup");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your name"), "Rafi");
+    await user.type(screen.getByLabelText("Username"), "rafi");
+    await user.type(screen.getByLabelText(/^Password/), "longenough");
+    await user.type(await screen.findByLabelText(/^Pilot code/), " dhaka-pilot ");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("pilot code isn't right");
+    expect(bodyOf("/students/register").signup_code).toBe("dhaka-pilot");
+  });
+
+  it("hides the pilot code box when sign-up is open", async () => {
+    handler = (url) =>
+      url === "/auth/signup-options" ? [200, { code_required: false }] : [401, {}];
+    renderAt("/signup");
+    await screen.findByLabelText("Your name");
+    expect(screen.queryByLabelText(/^Pilot code/)).toBeNull();
+  });
+
+  it("shows the daily limit message when a new question is refused", async () => {
+    asStudent((url, init) => {
+      if (url === "/sessions" && init?.method === "POST")
+        return [429, { detail: "You've asked 20 questions today. Come back tomorrow!" }];
+      if (url === "/sessions") return [200, []];
+      return [404, {}];
+    });
+    renderAt("/");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your question"), "Solve 3x + 5 = 20");
+    await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Come back tomorrow");
+  });
+});
+
 describe("student home and tutor chat", () => {
   it("starts a session and shows the tutor's first reply with rendered maths", async () => {
     asStudent((url, init) => {

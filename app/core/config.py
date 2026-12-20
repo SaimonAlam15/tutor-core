@@ -3,17 +3,22 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tutor_core.pricing import DEFAULT_PRICES, ModelPrice
 from tutor_core.prompts import PROMPT_PATH
+
+DEV_JWT_SECRET = "dev-only-secret-change-me-in-env-0123456789"
 
 
 class Settings(BaseSettings):
     """Read from the environment, then from .env in the working directory."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # production refuses to start with dev defaults (see _production_safe)
+    app_env: Literal["dev", "production"] = "dev"
 
     tutor_provider: Literal["mock", "anthropic", "openai"] = "mock"
     tutor_model: str | None = None
@@ -37,7 +42,7 @@ class Settings(BaseSettings):
     solution_after_attempts: int = 2
     solution_after_hints: int = 2
 
-    jwt_secret: SecretStr = SecretStr("dev-only-secret-change-me-in-env-0123456789")
+    jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     invite_days: int = 7
@@ -45,9 +50,32 @@ class Settings(BaseSettings):
     report_timezone: str = "Asia/Dhaka"
     cookie_secure: bool = True  # False only for local http://
 
+    # pilot lockdown. With SIGNUP_CODE set, students and parents need it to register
+    # (parent-created children don't). Unset = open sign-up.
+    signup_code: SecretStr | None = None
+    # new questions per student per day (days in report_timezone); 0 = no limit
+    daily_question_limit: int = 20
+    # turns in one question session (stops endless "explain differently"); 0 = no limit
+    max_turns_per_session: int = 30
+    # failed sign-ins per IP + login within the window before /auth/login answers 429
+    login_max_failures: int = 10
+    login_window_minutes: int = 15
+
     # US$ per 1M tokens, added to (or replacing) tutor_core.pricing.DEFAULT_PRICES. In .env:
     # MODEL_PRICES='{"gpt-6.1-terra": {"input": 1.0, "cached_input": 0.05, "output": 5.0}}'
     model_prices: dict[str, ModelPrice] = {}
+
+    @model_validator(mode="after")
+    def _production_safe(self) -> Settings:
+        if self.app_env == "production":
+            secret = self.jwt_secret.get_secret_value()
+            if secret == DEV_JWT_SECRET or len(secret) < 32:
+                raise ValueError("production needs JWT_SECRET: a random value of 32+ characters")
+            if not self.cookie_secure:
+                raise ValueError("production needs COOKIE_SECURE=true (HTTPS)")
+            if self.tutor_provider == "mock":
+                raise ValueError("production needs TUTOR_PROVIDER=openai or anthropic")
+        return self
 
     def api_key(self) -> str | None:
         key = {"openai": self.openai_api_key, "anthropic": self.anthropic_api_key}.get(

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { ApiError } from "../api";
 import { BOARDS, type Board, GRADES, type Language, LANGUAGES } from "../types";
 
@@ -22,11 +22,14 @@ export function StudentAccountForm({
   submitLabel,
   busyLabel,
   onSubmit,
+  extraFields,
 }: {
   forChild?: boolean;
   submitLabel: string;
   busyLabel: string;
   onSubmit: (body: StudentAccountBody) => Promise<void>;
+  /** Shown just above the error and the submit button, e.g. the pilot code box. */
+  extraFields?: ReactNode;
 }) {
   const [displayName, setDisplayName] = useState("");
   const [grade, setGrade] = useState(8);
@@ -160,6 +163,7 @@ export function StudentAccountForm({
           required
         />
       </label>
+      {extraFields}
       {error && (
         <p className="error" role="alert">
           {error}
