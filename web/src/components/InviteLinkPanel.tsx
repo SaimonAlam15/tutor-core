@@ -26,13 +26,17 @@ export function InviteLinkPanel({ title, description }: { title: string; descrip
     }
   }
 
-  async function share() {
-    if (navigator.share) {
-      await navigator.share({ title: "Join me on Tutor", url: link }).catch(() => {});
-    } else {
+  async function copy() {
+    try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
+    } catch {
+      setError("Couldn't copy. Select the link and copy it yourself.");
     }
+  }
+
+  async function share() {
+    await navigator.share({ title: "Join me on Tutor", url: link }).catch(() => {});
   }
 
   return (
@@ -41,9 +45,22 @@ export function InviteLinkPanel({ title, description }: { title: string; descrip
       <p className="muted small">{description}</p>
       {invite ? (
         <>
-          <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
+          <div className="answer-row">
+            <input
+              readOnly
+              value={link}
+              aria-label="Invite link"
+              onFocus={(e) => e.target.select()}
+            />
+            <button onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+          </div>
           <p className="small muted">Works once, until {formatTime(invite.expires_at)}.</p>
-          <button onClick={share}>{copied ? "Copied" : "Share link"}</button>
+          {/* the phone's share sheet (WhatsApp etc.), where the browser has one */}
+          {"share" in navigator && (
+            <button className="secondary" onClick={share}>
+              Share link
+            </button>
+          )}
         </>
       ) : (
         <button onClick={create} disabled={busy}>

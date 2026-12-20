@@ -15,7 +15,9 @@ export function LoginPage() {
     try {
       await login(name.trim(), password);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Could not reach the server.");
+      setError(
+        err instanceof ApiError ? err.detail : "Could not reach the server.",
+      );
     } finally {
       setBusy(false);
     }
@@ -27,7 +29,12 @@ export function LoginPage() {
       <form onSubmit={submit}>
         <label>
           Email or username
-          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" required />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="username"
+            required
+          />
         </label>
         <label>
           Password
@@ -39,13 +46,17 @@ export function LoginPage() {
             required
           />
         </label>
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         <button type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
       <p className="muted center-text">
-        New here? <Link to="/signup">Create a student account</Link>
+        Student? <Link to="/signup">Create a student account</Link>
         <br />
         Parent? <Link to="/signup/parent">Create a parent account</Link>
       </p>
