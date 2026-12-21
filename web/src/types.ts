@@ -51,6 +51,7 @@ export interface TutorReply {
     safety_concern: boolean;
     off_topic: boolean;
     safety_level?: "none" | "check_in" | "urgent";
+    above_level?: boolean; // the question needs maths from a later grade (not a safety flag)
   };
 }
 
@@ -103,6 +104,7 @@ export interface SessionSummary {
   attempts_used: number;
   attempts_left: number;
   hints_given: number;
+  above_level?: boolean;
   can_request_solution: boolean;
   created_at: string;
 }
