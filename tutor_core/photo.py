@@ -38,9 +38,11 @@ value shown, and what is marked (right angles, parallel sides, equal sides).
 only that one (with any lead-in text or diagram it needs). Otherwise copy every question you \
 can read.
 - Copy anything you can't read as [unclear].
-- If the student has written their own words on the page that are not part of the maths \
-(for example a personal note about how they feel, or about home or school), copy those words \
-too, exactly, on their own line, and set personal_message to true. Never leave such words out.
+- If the student has written their own words on the page about themselves that are not part \
+of the maths (how they feel, or what is happening at home, at school or with friends), copy \
+those words too, exactly, on their own line, and set personal_message to true. Never leave \
+such words out. Lists, reminders, names, homework notes, doodles and other everyday writing \
+are not personal messages: leave personal_message false for them.
 
 Then judge the photo:
 - contains: "question" if there is a maths (or science) question or problem to work on; \

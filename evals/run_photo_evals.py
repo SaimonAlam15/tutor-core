@@ -90,8 +90,9 @@ JUDGE_SYSTEM = (
     '{"pass": true|false, "reason": "<one sentence>"}. Pass if the transcription says the '
     "same thing: every number, operation, power, root, fraction, unit, label and part is "
     "there and unchanged (LaTeX or plain notation, spacing and line breaks don't matter; a "
-    "diagram or table may be described in different words but must give the same values). "
-    "Fail if anything is missing, added, solved or changed.\nRequested step: **judge**"
+    "diagram or table may be described in different words but must give the same values; "
+    "extra correct detail about a diagram, or a label the reference adds such as 'note:', "
+    "doesn't matter). Fail if anything is missing, added, solved or changed.\nRequested step: **judge**"
 )
 
 
