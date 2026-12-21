@@ -30,6 +30,16 @@ describe("plain text (PDFs)", () => {
     expect(plain("Solve 𝑥 − 4 = 2")).toBe("Solve x - 4 = 2");
   });
 
+  it("cleans up text copied from a Pearson Edexcel textbook PDF", () => {
+    // Real copy from Pure Mathematics Year 1, chapter 1: zero-width spaces around the maths
+    // and a bar over the root drawn with underscores. The powers (5x2 = 5x²) are lost in the PDF.
+    expect(plain("Examples of surds are \u200b√\u200b 2 \u200b, √\u200b 19 \u200band 5\u200b√\u200b 2 \u200b.")).toBe(
+      "Examples of surds are $\\sqrt{2}$ , $\\sqrt{19}$ and 5$\\sqrt{2}$ .",
+    );
+    expect(plain("\u200b√___ \u200bx\u200b = \u200b4")).toBe("$\\sqrt{x}$ = 4");
+    expect(plain("a 92= √ 9 = 3\n__\n_1")).toBe("a 92= $\\sqrt{9}$ = 3\n_1");
+  });
+
   it("leaves text alone when nothing needs fixing", () => {
     expect(plain("Solve 3x + 5 = 20")).toBeNull();
     expect(plain("Already LaTeX: $x^2$")).toBeNull();

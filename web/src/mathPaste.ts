@@ -72,7 +72,14 @@ function outside(s: string, fn: (text: string) => string): string {
 
 /** Plain text (PDFs, or anything without useful HTML): Unicode maths characters to LaTeX. */
 function convertPlain(text: string): string {
-  let s = text.replace(/\r\n?/g, "\n");
+  let s = text
+    .replace(/\r\n?/g, "\n")
+    // PDFs (e.g. Pearson textbooks) scatter zero-width spaces around maths, and draw some
+    // symbols with private-use glyphs that would only show as empty boxes.
+    .replace(/[\u200b-\u200d\u2060\ufeff\u00ad\ue000-\uf8ff]/g, "")
+    // Lines of underscores are the bar over a root or a fraction line, drawn as text.
+    .replace(/√\s*_{2,}/g, "√")
+    .replace(/^[ \t]*_{2,}[ \t]*$\n?/gm, "");
   // 3⁄4 with the fraction slash, then ½ and friends.
   s = s.replace(/(\d+)\u2044(\d+)/g, (_, a, b) => frag(`\\frac{${a}}{${b}}`));
   s = s.replace(VULGAR_CHAR, (ch) => frag(`\\frac{${VULGAR[ch][0]}}{${VULGAR[ch][1]}}`));
