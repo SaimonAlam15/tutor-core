@@ -13,6 +13,7 @@ class LadderRules:
     max_attempts: int = 3  # the last wrong attempt is followed by the worked solution
     solution_after_attempts: int = 2  # "show me the solution" unlocks after this many attempts...
     solution_after_hints: int = 2  # ...or after one attempt and this many hints
+    max_turns: int = 0  # tutor turns per session before actions are refused; 0 = no limit
 
 
 def can_request_solution(rules: LadderRules, attempts: int, hints: int) -> bool:

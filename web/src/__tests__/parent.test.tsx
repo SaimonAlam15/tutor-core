@@ -115,6 +115,31 @@ describe("parent sign up", () => {
   });
 });
 
+describe("parent sign up with a pilot code", () => {
+  it("sends the code the parent typed", async () => {
+    handler = (url) => {
+      if (url === "/auth/signup-options") return [200, { code_required: true }];
+      if (url === "/parents/register") return [403, { detail: "that pilot code isn't right" }];
+      return [401, {}];
+    };
+    renderAt("/signup/parent");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your name"), "Mum");
+    await user.type(screen.getByLabelText("Email"), "mum@example.com");
+    await user.type(screen.getByLabelText(/^Password/), "longenough");
+    await user.type(await screen.findByLabelText(/^Pilot code/), "dhaka-pilot");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("pilot code isn't right");
+    expect(bodyOf("/parents/register")).toEqual({
+      display_name: "Mum",
+      email: "mum@example.com",
+      password: "longenough",
+      signup_code: "dhaka-pilot",
+    });
+  });
+});
+
 describe("parent app", () => {
   it("adds a child account and opens the child's report", async () => {
     asParent((url, init) => {

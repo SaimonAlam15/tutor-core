@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from ..core.config import Settings, get_settings
 from ..core.db import get_db
 from ..students.deps import get_current_student
 from ..students.models import Student
@@ -25,15 +26,27 @@ from .schemas import (
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
-@router.post("", response_model=SessionDetail, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=SessionDetail,
+    status_code=status.HTTP_201_CREATED,
+    responses={429: {"description": "Daily question limit reached"}},
+)
 def start(
     data: StartSessionRequest,
     student: Student = Depends(get_current_student),
     db: Session = Depends(get_db),
     tutor: Tutor = Depends(get_tutor),
     rules: LadderRules = Depends(get_ladder_rules),
+    settings: Settings = Depends(get_settings),
 ) -> SessionDetail:
     """Start a question. The tutor replies with a nudge."""
+    try:
+        service.check_daily_limit(
+            db, student, settings.daily_question_limit, settings.report_timezone
+        )
+    except service.DailyLimitReached as exc:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
     try:
         qs = service.start_session(db, tutor, student, data)
     except TutorError as exc:

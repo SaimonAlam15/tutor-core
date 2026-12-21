@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..accounts.http import token_response
+from ..accounts.pilot import signup_code_ok
 from ..accounts.schemas import TokenResponse
 from ..accounts.service import LoginTaken
 from ..core.config import Settings, get_settings
@@ -18,7 +19,10 @@ router = APIRouter(prefix="/students", tags=["students"])
     "/register",
     response_model=TokenResponse,
     status_code=status.HTTP_201_CREATED,
-    responses={409: {"description": "Email or username already registered"}},
+    responses={
+        403: {"description": "Wrong or missing pilot code"},
+        409: {"description": "Email or username already registered"},
+    },
 )
 def register(
     body: StudentRegisterRequest,
@@ -27,6 +31,8 @@ def register(
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
     """Creates a student account and signs it in (same response as /auth/login)."""
+    if not signup_code_ok(body.signup_code, settings):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "that pilot code isn't right")
     try:
         access, raw = students.register(body)
     except LoginTaken as exc:

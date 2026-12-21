@@ -6,13 +6,16 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, get_settings
 from app.core.llm import get_provider
 from app.main import create_app
+from app.tutoring.deps import get_current_admin
 from tests.fakes import FixedProvider, reply
 from tutor_core.providers import MockProvider, Provider
 
 
-def make_client(provider: Provider) -> TestClient:
+def make_client(provider: Provider, *, admin: bool = True) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_provider] = lambda: provider
+    if admin:  # the role check itself is tested in test_turn_needs_an_admin
+        app.dependency_overrides[get_current_admin] = lambda: None
     # don't read the developer's .env
     app.dependency_overrides[get_settings] = lambda: Settings(
         _env_file=None, tutor_provider="mock", verify_solutions=False, guard_hints=False
@@ -25,6 +28,11 @@ BODY = {"student_message": "Work out 2/3 + 3/4", "grade": 6, "step": "nudge"}
 
 def test_health():
     assert make_client(MockProvider({})).get("/health").json() == {"status": "ok"}
+
+
+def test_turn_needs_an_admin():
+    r = make_client(MockProvider({}), admin=False).post("/tutor/turn", json=BODY)
+    assert r.status_code == 401
 
 
 def test_turn_with_mock_provider():

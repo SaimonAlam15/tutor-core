@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, register } from "../api";
+import { PilotCodeField, useSignupCode } from "../components/PilotCodeField";
 
 /** Parent self-registration (POST /parents/register signs the parent in). Parents always use
  * an email: reports go there. Report frequency is left to the server default (weekly); parents
@@ -11,17 +12,17 @@ export function ParentSignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pilot = useSignupCode();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await register("/parents/register", {
-        display_name: displayName.trim(),
-        email: email.trim(),
-        password,
-      });
+      await register(
+        "/parents/register",
+        pilot.withCode({ display_name: displayName.trim(), email: email.trim(), password }),
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not reach the server.");
       setBusy(false);
@@ -63,6 +64,7 @@ export function ParentSignupPage() {
             required
           />
         </label>
+        {pilot.required && <PilotCodeField code={pilot.code} setCode={pilot.setCode} />}
         {error && (
           <p className="error" role="alert">
             {error}

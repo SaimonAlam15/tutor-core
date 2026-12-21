@@ -23,3 +23,7 @@ class TokenResponse(BaseModel):
 
 
 Password = Annotated[str, Field(min_length=8, max_length=200)]
+
+
+class SignupOptions(BaseModel):
+    code_required: bool
