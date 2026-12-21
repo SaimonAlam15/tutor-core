@@ -4,29 +4,83 @@ import {
   type TextareaHTMLAttributes,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { MathText } from "../MathText";
-import { type MathTool, applyMathTool, convertPastedMaths } from "../mathPaste";
+import { type MathTool, applyMathTool, convertPastedMaths, insertSymbol } from "../mathPaste";
 
 type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
   value: string;
   onChange: (value: string) => void;
 };
 
-const TOOLS: { tool: MathTool; label: string; icon: ReactNode }[] = [
+const FRACTION_ICON = (
+  <span className="frac-icon" aria-hidden="true">
+    <span>a</span>
+    <span>b</span>
+  </span>
+);
+
+// The hardest things to type, always shown.
+const MAIN_TOOLS: { tool: MathTool; label: string; icon: ReactNode }[] = [
   { tool: "power", label: "Power, like x²", icon: <>x²</> },
   { tool: "root", label: "Square root", icon: <>√</> },
+  { tool: "fraction", label: "Fraction", icon: FRACTION_ICON },
+];
+
+// Behind "More": a tool inserts maths with the cursor inside it, a symbol inserts itself.
+type Key = { label: string; icon: string } & ({ tool: MathTool } | { symbol: string });
+const MORE: { group: string; keys: Key[] }[] = [
   {
-    tool: "fraction",
-    label: "Fraction",
-    icon: (
-      <span className="frac-icon" aria-hidden="true">
-        <span>a</span>
-        <span>b</span>
-      </span>
-    ),
+    group: "Operations",
+    keys: [
+      { symbol: "×", label: "Times", icon: "×" },
+      { symbol: "÷", label: "Divide", icon: "÷" },
+      { symbol: "±", label: "Plus or minus", icon: "±" },
+    ],
+  },
+  {
+    group: "Compare",
+    keys: [
+      { symbol: "≤", label: "Less than or equal to", icon: "≤" },
+      { symbol: "≥", label: "Greater than or equal to", icon: "≥" },
+      { symbol: "≠", label: "Not equal to", icon: "≠" },
+      { symbol: "≈", label: "Approximately equal to", icon: "≈" },
+    ],
+  },
+  {
+    group: "Geometry",
+    keys: [
+      { symbol: "π", label: "Pi", icon: "π" },
+      { symbol: "θ", label: "Theta", icon: "θ" },
+      { symbol: "°", label: "Degrees", icon: "°" },
+      { symbol: "∠", label: "Angle", icon: "∠" },
+      { symbol: "△", label: "Triangle", icon: "△" },
+    ],
+  },
+  {
+    group: "Structure",
+    keys: [
+      { tool: "subscript", label: "Subscript, like x₁", icon: "x₁" },
+      { tool: "cuberoot", label: "Cube root", icon: "∛" },
+      { tool: "nthroot", label: "nth root", icon: "ⁿ√" },
+      { tool: "abs", label: "Absolute value", icon: "|x|" },
+    ],
+  },
+  {
+    group: "Sets",
+    keys: [
+      { symbol: "∪", label: "Union", icon: "∪" },
+      { symbol: "∩", label: "Intersection", icon: "∩" },
+      { symbol: "∈", label: "Is an element of", icon: "∈" },
+      { symbol: "∅", label: "Empty set", icon: "∅" },
+      { symbol: "ξ", label: "Universal set", icon: "ξ" },
+    ],
   },
 ];
+
+// Keeps the cursor and selection in the question box when a key is pressed.
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
 /**
  * The question box: keeps maths pasted from Word, Google Docs, web pages and PDFs as $...$
@@ -35,6 +89,7 @@ const TOOLS: { tool: MathTool; label: string; icon: ReactNode }[] = [
 export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const pendingCursor = useRef<number | null>(null);
+  const [showMore, setShowMore] = useState(false);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -85,10 +140,14 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
     replaceWith(value.slice(0, start) + text + value.slice(el.selectionEnd), start + text.length);
   }
 
-  function applyTool(tool: MathTool) {
+  function press(key: { tool: MathTool } | { symbol: string }) {
     const el = ref.current;
     if (!el) return;
-    const edit = applyMathTool(value, el.selectionStart, el.selectionEnd, tool);
+    const { selectionStart: start, selectionEnd: end } = el;
+    const edit =
+      "tool" in key
+        ? applyMathTool(value, start, end, key.tool)
+        : insertSymbol(value, start, end, key.symbol);
     replaceWith(edit.value, edit.cursor);
   }
 
@@ -97,21 +156,54 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
   return (
     <div className="math-input">
       <div className="math-tools" role="toolbar" aria-label="Maths symbols">
-        {TOOLS.map(({ tool, label, icon }) => (
+        {MAIN_TOOLS.map(({ tool, label, icon }) => (
           <button
             key={tool}
             type="button"
             className="math-tool"
             aria-label={label}
             title={label}
-            // Keeps the cursor and selection in the question box.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => applyTool(tool)}
+            onMouseDown={keepFocus}
+            onClick={() => press({ tool })}
           >
             {icon}
           </button>
         ))}
+        <button
+          type="button"
+          className="math-tool more"
+          aria-expanded={showMore}
+          aria-controls="math-more"
+          onMouseDown={keepFocus}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          {showMore ? "Less" : "More"}
+        </button>
       </div>
+      {showMore && (
+        <div id="math-more" className="math-more">
+          {MORE.map(({ group, keys }) => (
+            <div key={group} className="math-group" role="group" aria-label={group}>
+              <span className="small muted">{group}</span>
+              <div className="math-tools">
+                {keys.map((key) => (
+                  <button
+                    key={key.label}
+                    type="button"
+                    className="math-tool"
+                    aria-label={key.label}
+                    title={key.label}
+                    onMouseDown={keepFocus}
+                    onClick={() => press(key)}
+                  >
+                    {key.icon}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <textarea
         {...rest}
         ref={ref}

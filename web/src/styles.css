@@ -87,6 +87,13 @@ button.wide { width: 100%; }
 .math-tools { display: flex; gap: 6px; margin-bottom: 6px; }
 .math-tools .math-tool { width: auto; margin-top: 0; background: #fff; color: #1b1f24; border-color: var(--border); min-width: 48px; padding: 6px 10px; font-size: 1.05rem; }
 .math-tools .math-tool:hover { border-color: var(--blue); }
+.math-tools .math-tool.more { font-size: 0.95rem; color: var(--blue); }
+.math-tools { flex-wrap: wrap; }
+.math-more { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
+.math-group { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.math-group > span { width: 76px; flex: none; }
+.math-group .math-tools { margin: 0; gap: 4px; }
+.math-group .math-tool { min-width: 38px; min-height: 38px; padding: 2px 6px; font-size: 1rem; }
 .frac-icon { display: inline-flex; flex-direction: column; align-items: center; font-size: 0.8rem; line-height: 1.05; }
 .frac-icon span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 2px; }
 .math-preview { margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 8px; }

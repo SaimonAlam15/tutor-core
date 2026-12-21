@@ -40,7 +40,8 @@ const MATH_SYMBOL: Record<string, string> = {
   "△": "\\triangle ", "∈": "\\in ", "∴": "\\therefore ", "→": "\\to ", "⇒": "\\Rightarrow ",
   "√": "\\sqrt{}", "∑": "\\sum ", "∏": "\\prod ", "∫": "\\int ", "′": "'", "%": "\\%",
   "#": "\\#", "&": "\\&", "$": "\\$", "{": "\\{", "}": "\\}", "_": "\\_", "^": "\\hat{}",
-  "\\": "\\backslash ", "\u00a0": " ",
+  "\\": "\\backslash ", "\u00a0": " ", "∪": "\\cup ", "∩": "\\cap ", "∅": "\\emptyset ",
+  "ξ": "\\xi ", "∉": "\\notin ", "⊂": "\\subset ",
 };
 const FUNCTIONS = new Set([
   "sin", "cos", "tan", "cot", "sec", "csc", "log", "ln", "exp", "lim", "max", "min",
@@ -377,7 +378,14 @@ export function convertPastedMaths(html: string, plain: string): string | null {
 
 // ---------- Symbol buttons ----------
 
-export type MathTool = "power" | "root" | "fraction";
+export type MathTool =
+  | "power"
+  | "subscript"
+  | "root"
+  | "cuberoot"
+  | "nthroot"
+  | "fraction"
+  | "abs";
 
 export interface Edit {
   value: string;
@@ -390,6 +398,18 @@ export function insideMath(value: string, position: number): boolean {
   return (dollars?.length ?? 0) % 2 === 1;
 }
 
+// For each tool: whether it takes the word before the cursor as its base, and the LaTeX before
+// and after the cursor, given that base (the selection, the word before the cursor, or "").
+const TOOLS: Record<MathTool, { takesBase: boolean; build: (base: string) => [string, string] }> = {
+  power: { takesBase: true, build: (b) => [`${b || "{}"}^{`, "}"] },
+  subscript: { takesBase: true, build: (b) => [`${b || "{}"}_{`, "}"] },
+  fraction: { takesBase: true, build: (b) => (b ? [`\\frac{${b}}{`, "}"] : ["\\frac{", "}{}"]) },
+  root: { takesBase: false, build: (b) => (b ? [`\\sqrt{${b}}`, ""] : ["\\sqrt{", "}"]) },
+  cuberoot: { takesBase: false, build: (b) => (b ? [`\\sqrt[3]{${b}}`, ""] : ["\\sqrt[3]{", "}"]) },
+  nthroot: { takesBase: false, build: (b) => ["\\sqrt[", `]{${b}}`] },
+  abs: { takesBase: false, build: (b) => (b ? [`|${b}|`, ""] : ["|", "|"]) },
+};
+
 /**
  * Applies a symbol button at the selection. The cursor lands where the student types next:
  * the power for x², inside the root, or the denominator of a fraction.
@@ -397,37 +417,21 @@ export function insideMath(value: string, position: number): boolean {
 export function applyMathTool(value: string, start: number, end: number, tool: MathTool): Edit {
   const inMath = insideMath(value, start);
   let before = value.slice(0, start);
-  const selected = value.slice(start, end);
   const after = value.slice(end);
-  const dollar = inMath ? "" : "$";
-  const tex = (s: string) => (inMath ? s : mathText(s));
-
-  let base = selected;
-  if (!base && tool !== "root") {
+  let base = value.slice(start, end);
+  if (!base && TOOLS[tool].takesBase) {
     const from = inMath ? start : baseStart(before);
     base = before.slice(from);
     before = before.slice(0, from);
   }
+  const [open, close] = TOOLS[tool].build(base && !inMath ? mathText(base) : base);
+  const dollar = inMath ? "" : "$";
+  const head = dollar + open;
+  return { value: before + head + close + dollar + after, cursor: before.length + head.length };
+}
 
-  let head: string;
-  let tail: string;
-  if (tool === "power") {
-    head = `${dollar}${base ? tex(base) : "{}"}^{`;
-    tail = `}${dollar}`;
-  } else if (tool === "root") {
-    if (base) {
-      head = `${dollar}\\sqrt{${tex(base)}}`;
-      tail = dollar;
-    } else {
-      head = `${dollar}\\sqrt{`;
-      tail = `}${dollar}`;
-    }
-  } else if (base) {
-    head = `${dollar}\\frac{${tex(base)}}{`;
-    tail = `}${dollar}`;
-  } else {
-    head = `${dollar}\\frac{`;
-    tail = `}{}${dollar}`;
-  }
-  return { value: before + head + tail + after, cursor: before.length + head.length };
+/** Inserts a symbol such as ≤ or π: as the character in text, or its LaTeX inside maths. */
+export function insertSymbol(value: string, start: number, end: number, symbol: string): Edit {
+  const text = insideMath(value, start) ? (MATH_SYMBOL[symbol] ?? symbol) : symbol;
+  return { value: value.slice(0, start) + text + value.slice(end), cursor: start + text.length };
 }

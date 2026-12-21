@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { MathQuestionInput } from "../components/MathQuestionInput";
-import { applyMathTool, convertPastedMaths, insideMath } from "../mathPaste";
+import { applyMathTool, convertPastedMaths, insertSymbol, insideMath } from "../mathPaste";
 
 afterEach(cleanup);
 
@@ -113,6 +113,20 @@ describe("symbol buttons", () => {
     expect(frac.cursor).toBe(10);
   });
 
+  it("adds subscripts, other roots and absolute values", () => {
+    expect(applyMathTool("Find x", 6, 6, "subscript").value).toBe("Find $x_{}$");
+    expect(applyMathTool("", 0, 0, "cuberoot")).toEqual({ value: "$\\sqrt[3]{}$", cursor: 10 });
+    const nth = applyMathTool("Find 32", 5, 7, "nthroot");
+    expect(nth.value).toBe("Find $\\sqrt[]{32}$");
+    expect(nth.cursor).toBe(12); // in the index
+    expect(applyMathTool("Solve -3", 6, 8, "abs").value).toBe("Solve $|-3|$");
+  });
+
+  it("inserts symbols as characters in text and as LaTeX inside maths", () => {
+    expect(insertSymbol("x 5", 2, 2, "≤")).toEqual({ value: "x ≤5", cursor: 3 });
+    expect(insertSymbol("$x $", 3, 3, "≤").value).toBe("$x \\le $");
+  });
+
   it("adds no extra $ inside maths", () => {
     expect(insideMath("$x + ", 5)).toBe(true);
     expect(applyMathTool("$x + $", 5, 5, "root").value).toBe("$x + \\sqrt{}$");
@@ -146,5 +160,20 @@ describe("question box", () => {
     await user.click(screen.getByRole("button", { name: "Fraction" }));
     await user.keyboard("1");
     expect(box.value).toBe("Half is $\\frac{1}{}$");
+  });
+
+  it("opens more symbols", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const box = screen.getByLabelText("Your question") as HTMLTextAreaElement;
+    expect(screen.queryByRole("button", { name: "Pi" })).toBeNull();
+    await user.type(box, "Area = ");
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "Pi" }));
+    await user.click(screen.getByRole("button", { name: "Power, like x²" }));
+    expect(box.value).toBe("Area = $\\pi ^{}$");
+    await user.keyboard("2");
+    await user.click(screen.getByRole("button", { name: "Less" }));
+    expect(screen.queryByRole("button", { name: "Pi" })).toBeNull();
   });
 });
