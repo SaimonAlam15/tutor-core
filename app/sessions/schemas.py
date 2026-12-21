@@ -17,6 +17,8 @@ class StartSessionRequest(BaseModel):
 
     question: str = Field(min_length=1, max_length=4000)
     subject: Subject = "maths"
+    # from POST /photos/read when the question came from a photo (the text may be edited)
+    photo_read_id: int | None = None
 
 
 class ActionRequest(BaseModel):
@@ -54,6 +56,7 @@ class SessionSummary(BaseModel):
     attempts_left: int
     hints_given: int
     above_level: bool = False  # the question needs maths from a later grade
+    from_photo: bool = False  # the question was read from a photo
     can_request_solution: bool
     created_at: datetime
 

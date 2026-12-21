@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     signup_code: SecretStr | None = None
     # new questions per student per day (days in report_timezone); 0 = no limit
     daily_question_limit: int = 20
+    # photos of questions read per student per day (each is a model call); 0 = no limit
+    daily_photo_limit: int = 30
+    max_photo_bytes: int = 5_000_000  # the app shrinks photos well below this first
     # turns in one question session (stops endless "explain differently"); 0 = no limit
     max_turns_per_session: int = 30
     # failed sign-ins per IP + login within the window before /auth/login answers 429
