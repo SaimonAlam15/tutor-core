@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { MathText } from "../../MathText";
 import { formatTime } from "../../format";
 import type { ChildReport } from "../../types";
 import { STATUS_LABEL } from "../student/HomePage";
@@ -127,7 +128,7 @@ export function ChildPage() {
           {report.recent.map((s) => (
             <li key={s.id}>
               <Link to={`/child/${childId}/s/${s.id}`} className="flag-card">
-                <p className="quote clamp">{s.question}</p>
+                <MathText text={s.question} className="quote clamp math-text" />
                 <div className="row small muted">
                   <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
                   <span>{formatTime(s.created_at)}</span>
