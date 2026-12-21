@@ -83,8 +83,16 @@ def _latex_to_plain(s: str) -> str:
     return s
 
 
+# A restriction after the answer: "x - 3, x ≠ -3", "x - 3 (where x ≠ -3)", "x - 3 for x \\ne -3"
+RESTRICTION = re.compile(
+    r"\s*[,;]?\s*\(?\s*(?:where|for|provided(?: that)?|given|if)?\s*"
+    r"[a-zθ]\s*(?:≠|!=|\\neq?(?![a-zA-Z]))\s*[^,;()]*\)?\s*\.?\s*$",
+    re.I,
+)
+
+
 def _clean(text: str) -> str:
-    s = _latex_to_plain(str(text).strip())
+    s = RESTRICTION.sub("", _latex_to_plain(str(text).strip()))
     s = s.replace("≤", "<=").replace("≥", ">=").replace("π", " pi ")
     s = re.sub(r"∛\s*(\d+(?:\.\d+)?)", r"((\1)**(1/3))", s)
     s = s.replace("−", "-").replace("×", "*").replace("÷", "/").replace("√", "sqrt")

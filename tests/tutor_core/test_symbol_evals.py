@@ -65,6 +65,10 @@ def test_mock_run_scores_every_case():
         ("x ≥ -3", "x >= -3", "inequality"),
         (r"x^{2} + 6x + 9", "x**2 + 6*x + 9", "expr"),
         (r"\pi r^{2}", "pi*r**2", "expr"),
+        ("x - 3, x ≠ -3", "x - 3", "expr"),
+        ("x - 3, where x ≠ -3", "x - 3", "expr"),
+        (r"$x - 3$ (for $x \ne -3$)", "x - 3", "expr"),
+        ("x = 4, x ≠ 2", "4", "solutions"),
     ],
 )
 def test_checker_reads_latex_and_symbols(given, expected, kind):
