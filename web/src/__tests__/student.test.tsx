@@ -384,6 +384,10 @@ describe("question screen polish", () => {
     expect(note).toHaveTextContent("usually covered in grade 10, so don't worry if it feels tough.");
     expect(note).not.toHaveTextContent("What happens");
     expect(container.querySelectorAll(".level-note")).toHaveLength(1);
+    // its own card, before the first reply (not inside it)
+    expect(note.closest(".bubble")).toBeNull();
+    expect(note.nextElementSibling).toHaveClass("bubble", "tutor");
+    expect(note.nextElementSibling).toHaveTextContent(/^Let's|^What happens/);
     expect(screen.getByText(/Bring the power down/)).toBeInTheDocument();
   });
 });

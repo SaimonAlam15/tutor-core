@@ -47,24 +47,25 @@ export function splitFirstSentence(message: string): [string, string] {
   return [message.slice(0, end + 1).trim(), message.slice(end + 1).trim()];
 }
 
+/** The "usually covered later" line, as its own card between the question and the reply. */
 export function LevelNote({ text }: { text: string }) {
   return (
-    <div className="level-note" role="note">
+    <li className="level-note" role="note">
       <span className="level-note-tag">Challenge question</span>
       <MathText text={text} />
-    </div>
+    </li>
   );
 }
 
-export function TutorBubble({ turn, levelNote = false }: { turn: TurnView; levelNote?: boolean }) {
+/** A tutor reply. `message` overrides the reply's text (the reply minus its level note). */
+export function TutorBubble({ turn, message }: { turn: TurnView; message?: string }) {
   const { reply } = turn;
-  const [note, rest] = levelNote ? splitFirstSentence(reply.message) : ["", reply.message];
+  const text = message ?? reply.message;
   return (
     <li className="bubble tutor">
       {reply.answer_verdict === "correct" && <span className="verdict correct">Correct!</span>}
       {reply.answer_verdict === "incorrect" && <span className="verdict wrong">Not quite</span>}
-      {note && <LevelNote text={note} />}
-      {rest && <MathText text={rest} />}
+      {text && <MathText text={text} />}
       {reply.verification?.status === "unverified" && (
         <p className="small muted">Double-check this one with your teacher.</p>
       )}
@@ -82,17 +83,16 @@ export function Transcript({ turns, extra }: { turns: TurnView[]; extra?: ReactN
     <ul className="chat-list" aria-live="polite">
       {turns.map((turn, i) => {
         const said = studentBubble(turn, turns[i - 1]);
+        const [note, rest] =
+          turn.position === levelNoteAt ? splitFirstSentence(turn.reply.message) : ["", undefined];
         return [
           said && (
             <li key={`s${turn.position}`} className="bubble student">
               <MathText text={said} />
             </li>
           ),
-          <TutorBubble
-            key={`t${turn.position}`}
-            turn={turn}
-            levelNote={turn.position === levelNoteAt}
-          />,
+          note && <LevelNote key={`n${turn.position}`} text={note} />,
+          <TutorBubble key={`t${turn.position}`} turn={turn} message={rest} />,
         ];
       })}
       {extra}
