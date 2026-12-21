@@ -32,7 +32,8 @@ numbers, an expression, an equation or a shape to calculate with, a word problem
 homework, worksheet or exam question, or a request for the answer to one. Examples: \
 "Solve 3x + 5 = 20", "what is 3/4 + 1/2?", "how do I solve 2x + 3 = 11?", "find the HCF of 60 \
 and 90", "a train travels 120 km in 2 hours, what is its speed?", "area of a circle with \
-radius 3", several numbered questions, "is 51 prime?".
+radius 3", several numbered questions, "is 51 prime?". A "show that" or "prove" task is a problem too \
+("show that the angles in a quadrilateral add up to 360 degrees").
 - "learn": the student wants to understand a topic, an idea, a method or a fact in general, \
 with no specific problem to work out. Examples: "what are fractions?", "what are fractions \
 used for?", "how do you add fractions?", "why can't you divide by zero?", "explain \
