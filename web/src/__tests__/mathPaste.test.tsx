@@ -162,6 +162,30 @@ describe("question box", () => {
     expect(box.value).toBe("Half is $\\frac{1}{}$");
   });
 
+  it("every key inserts something that KaTeX renders, in text and inside maths", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const box = screen.getByLabelText("Your question") as HTMLTextAreaElement;
+    await user.click(screen.getByRole("button", { name: "More" }));
+    const keys = screen
+      .getAllByRole("button")
+      .filter((b) => b.classList.contains("math-tool") && !b.classList.contains("more"));
+    expect(keys.length).toBe(24); // 3 main + 21 in More: update with the eval cases if this changes
+    for (const key of keys) {
+      for (const start of ["Find 2", "$x + $"]) {
+        await user.clear(box);
+        await user.type(box, start);
+        if (start.endsWith("$")) box.setSelectionRange(start.length - 1, start.length - 1);
+        await user.click(key);
+        await user.keyboard("3");
+        const name = key.getAttribute("aria-label");
+        expect(box.value, `${name} after ${start}`).not.toBe(start);
+        const preview = document.querySelector(".math-preview");
+        expect(preview ? preview.querySelector(".katex-error") : null, `${name}: ${box.value}`).toBeNull();
+      }
+    }
+  });
+
   it("opens more symbols", async () => {
     const user = userEvent.setup();
     render(<Harness />);

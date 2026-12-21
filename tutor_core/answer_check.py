@@ -56,8 +56,37 @@ class CheckResult:
     detail: str = ""
 
 
+def _latex_to_plain(s: str) -> str:
+    """Turns LaTeX a model may copy from a question ($\\frac{3}{4}$, x \\le 4) into plain text."""
+    s = re.sub(r"\$|\\[()\[\]]", "", s)
+    s = re.sub(r"\\(?:left|right|displaystyle|,|;|!|quad)", "", s)
+    s = re.sub(r"\\text\{([^{}]*)\}", r"\1", s)
+    s = re.sub(r"\^\{?\\circ\}?", "°", s)
+    for _ in range(5):  # innermost first, so nested fractions and roots work too
+        s = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"((\1)/(\2))", s)
+        s = re.sub(r"\\sqrt\[([^\]]*)\]\{([^{}]*)\}", r"((\2)**(1/(\1)))", s)
+        s = re.sub(r"\\sqrt\{([^{}]*)\}", r"sqrt(\1)", s)
+        s = re.sub(r"\^\{([^{}]*)\}", r"^(\1)", s)
+        s = re.sub(r"_\{([^{}]*)\}", r"_\1", s)
+    for tex, plain in (
+        (r"\\times", "*"),
+        (r"\\cdot", "*"),
+        (r"\\div", "/"),
+        (r"\\pi", " pi "),
+        (r"\\pm", "±"),
+        (r"\\le(?:q)?", "<="),
+        (r"\\ge(?:q)?", ">="),
+        (r"\\theta", "θ"),
+        (r"\\infty", "oo"),
+    ):
+        s = re.sub(tex + r"(?![a-zA-Z])", plain, s)
+    return s
+
+
 def _clean(text: str) -> str:
-    s = str(text).strip()
+    s = _latex_to_plain(str(text).strip())
+    s = s.replace("≤", "<=").replace("≥", ">=").replace("π", " pi ")
+    s = re.sub(r"∛\s*(\d+(?:\.\d+)?)", r"((\1)**(1/3))", s)
     s = s.replace("−", "-").replace("×", "*").replace("÷", "/").replace("√", "sqrt")
     s = s.replace("²", "^2").replace("³", "^3")  # x² + 2x -> x^2 + 2x
     # standard form: 1.8 x 10^10 -> 1.8*10**10
@@ -100,6 +129,11 @@ def _rhs(s: str) -> str:
     return s.split("=")[-1] if "=" in s else s
 
 
+def _rhs_inequality(s: str) -> str:
+    """'x <= 4' stays; '=<' and '=>' are fixed; a trailing unit or full stop is dropped."""
+    return s.replace("=<", "<=").replace("=>", ">=")
+
+
 def _values(s: str) -> list:
     parts = re.split(r"\bor\b|\band\b|,|;", s)
     vals = []
@@ -107,7 +141,12 @@ def _values(s: str) -> list:
         p = p.strip()
         if not p:
             continue
-        vals.append(_parse(_strip_units(_rhs(p))))
+        rhs = _strip_units(_rhs(p))
+        if "±" in rhs:  # x = 3 ± 5 -> 8 and -2; x = ±7 -> 7 and -7
+            left, right = (t.strip() for t in rhs.split("±", 1))
+            vals += [_parse(f"{left or 0} + ({right})"), _parse(f"{left or 0} - ({right})")]
+            continue
+        vals.append(_parse(rhs))
     return vals
 
 
@@ -170,7 +209,7 @@ def check(
             return CheckResult(ok, f"{g} vs {e}")
 
         if kind == "inequality":
-            g = sympify(raw.replace("=<", "<=").replace("=>", ">="), locals={"x": X})
+            g = sympify(_rhs_inequality(raw), locals={"x": X})
             e = (
                 expected
                 if not isinstance(expected, str)
