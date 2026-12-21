@@ -20,6 +20,7 @@ const turn = (position: number, action: string, input: string | null, r: object,
 
 const session: SessionDetail = {
   id: "sess1",
+  mode: "solve",
   subject: "maths",
   grade: 8,
   question: "Solve 3x + 5 = 20",
@@ -324,7 +325,7 @@ describe("question screen polish", () => {
     await user.type(await screen.findByLabelText("Email or username"), "rafi_9");
     await user.type(screen.getByLabelText("Password"), "longenough");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText("What maths question are you stuck on?")).toBeInTheDocument();
+    expect(await screen.findByText("What do you want to work on?")).toBeInTheDocument();
   });
 
   it("has a sign out button in the top nav", async () => {
@@ -407,5 +408,147 @@ describe("splitFirstSentence", () => {
   });
   it("keeps a one-sentence reply whole", () => {
     expect(splitFirstSentence("Usually covered later!")).toEqual(["Usually covered later!", ""]);
+  });
+});
+
+describe("learn mode", () => {
+  const learnSession: SessionDetail = {
+    ...session,
+    id: "learn1",
+    mode: "learn",
+    question: "What are fractions used for?",
+    attempts_left: 0,
+    turns: [turn(0, "start", null, reply("learn", "Fractions describe parts of a whole."))],
+  };
+
+  it("asks without choosing a mode and shows Learn chats in the list", async () => {
+    asStudent((url) => {
+      if (url === "/sessions" && calls.at(-1)?.init?.method === "POST") return [201, learnSession];
+      if (url === "/sessions") return [200, [{ ...learnSession, turns: undefined }]];
+      return [404, {}];
+    });
+    renderAt("/");
+    expect(await screen.findByText("Learn", { selector: ".pill" })).toHaveClass("learn");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Your question"), "What are fractions used for?");
+    await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
+
+    expect(await screen.findByText("Fractions describe parts of a whole.")).toBeInTheDocument();
+    expect(bodyOf("/sessions")).toEqual({
+      question: "What are fractions used for?",
+      subject: "maths",
+    });
+    expect(screen.getByText("You asked")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Learn" })).toHaveAttribute("aria-pressed", "true");
+    // no ladder in Learn: no hints, tries or solution
+    expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
+    expect(screen.queryByText(/tries? left/)).toBeNull();
+  });
+
+  it("sends follow-up messages in a Learn chat", async () => {
+    asStudent((url) => {
+      if (url === "/sessions/learn1") return [200, learnSession];
+      if (url === "/sessions/learn1/actions")
+        return [
+          200,
+          {
+            session: learnSession,
+            turns: [
+              turn(1, "message", "Where are they used?", reply("learn", "In recipes and sport.")),
+            ],
+          },
+        ];
+      return [404, {}];
+    });
+    renderAt("/s/learn1");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your message"), "Where are they used?");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("In recipes and sport.")).toBeInTheDocument();
+    expect(screen.getByText("Where are they used?").closest("li")).toHaveClass("bubble", "student");
+    expect(bodyOf("/sessions/learn1/actions")).toEqual({
+      type: "message",
+      text: "Where are they used?",
+    });
+  });
+
+  it("offers to solve a problem typed into a Learn chat, in Solve mode", async () => {
+    const withProblem = {
+      ...learnSession,
+      turns: [
+        ...learnSession.turns,
+        turn(
+          1,
+          "message",
+          "Solve 2x + 3 = 11",
+          reply("learn", "Let's work through that one step by step.", {
+            problem: "Solve 2x + 3 = 11",
+            flags: {
+              safety_concern: false,
+              off_topic: false,
+              homework_problem: true,
+            },
+          }),
+        ),
+      ],
+    };
+    const solve = {
+      ...session,
+      id: "solve2",
+      question: "Solve 2x + 3 = 11",
+      from_session_id: "learn1",
+    };
+    asStudent((url) => {
+      if (url === "/sessions/learn1") return [200, withProblem];
+      if (url === "/sessions") return [201, solve];
+      return [404, {}];
+    });
+    renderAt("/s/learn1");
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Solve it step by step" }));
+    expect(await screen.findByRole("button", { name: "Hint" })).toBeInTheDocument();
+    expect(bodyOf("/sessions")).toEqual({
+      question: "Solve 2x + 3 = 11",
+      mode: "solve",
+      from_session_id: "learn1",
+    });
+    expect(screen.getByRole("link", { name: "← Back to the earlier chat" })).toHaveAttribute(
+      "href",
+      "/s/learn1",
+    );
+  });
+
+  it("switches modes: Learn -> a practice problem, Solve -> a Learn chat on the topic", async () => {
+    const practice = {
+      ...session,
+      id: "p1",
+      question: "Solve 4x = 12",
+      from_session_id: "learn1",
+    };
+    const topic = {
+      ...learnSession,
+      id: "l2",
+      question: "Can you teach me about ratio?",
+    };
+    asStudent((url) => {
+      if (url === "/sessions/learn1") return [200, learnSession];
+      if (url === "/sessions/learn1/practice") return [201, practice];
+      if (url === "/sessions/p1/learn") return [201, topic];
+      return [404, {}];
+    });
+    renderAt("/s/learn1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Solve" }));
+    expect(await screen.findByText("Solve 4x = 12")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solve" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "Learn" }));
+    expect(await screen.findByText("Can you teach me about ratio?")).toBeInTheDocument();
+    expect(calls.filter((c) => c.init?.method === "POST" && c.url.startsWith("/sessions")).map((c) => c.url)).toEqual([
+      "/sessions/learn1/practice",
+      "/sessions/p1/learn",
+    ]);
   });
 });

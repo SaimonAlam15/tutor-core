@@ -52,7 +52,10 @@ export interface TutorReply {
     off_topic: boolean;
     safety_level?: "none" | "check_in" | "urgent";
     above_level?: boolean; // the question needs maths from a later grade (not a safety flag)
+    homework_problem?: boolean; // Learn: the student typed a specific problem (goes to Solve)
   };
+  check_question?: string | null; // Learn: an optional quick check; Solve: a practice question
+  problem?: string | null; // Learn, with flags.homework_problem: the problem to solve in Solve
 }
 
 export interface TurnView {
@@ -77,7 +80,9 @@ export interface FlagDetail extends FlagSummary {
 export type Board = "cambridge" | "edexcel";
 export type Language = "English" | "English + Bangla";
 export type SessionStatus = "open" | "solved" | "solution_shown";
-export type ActionType = "hint" | "answer" | "solution" | "explain";
+export type ActionType = "hint" | "answer" | "solution" | "explain" | "message";
+// solve: one problem with hints and tries; learn: a chat that explains a topic
+export type SessionMode = "solve" | "learn";
 
 export const BOARDS: { value: Board; label: string }[] = [
   { value: "cambridge", label: "Cambridge" },
@@ -97,6 +102,7 @@ export interface StudentProfile {
 
 export interface SessionSummary {
   id: string;
+  mode: SessionMode;
   subject: string;
   grade: number;
   question: string;
@@ -106,6 +112,7 @@ export interface SessionSummary {
   hints_given: number;
   above_level?: boolean;
   can_request_solution: boolean;
+  from_session_id?: string | null; // the session this one was started from
   created_at: string;
 }
 
@@ -169,6 +176,8 @@ export interface ChildReport {
   hints_used: number;
   attempts: number;
   topics: { topic: string; sessions: number; solved: number }[];
+  learn_sessions: number; // Learn chats (not counted in sessions)
+  explored_topics: string[];
   by_day: { day: string; sessions: number }[];
   recent: SessionSummary[];
 }

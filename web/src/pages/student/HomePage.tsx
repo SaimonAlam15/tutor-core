@@ -10,6 +10,12 @@ export const STATUS_LABEL: Record<SessionStatus, string> = {
   solution_shown: "Solution shown",
 };
 
+/** A session's pill: Learn chats have no progress, so they just say Learn. */
+export function SessionPill({ session }: { session: SessionSummary }) {
+  if (session.mode === "learn") return <span className="pill learn">Learn</span>;
+  return <span className={`pill ${session.status}`}>{STATUS_LABEL[session.status]}</span>;
+}
+
 export function HomePage() {
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
@@ -51,7 +57,11 @@ export function HomePage() {
   return (
     <>
       <form className="panel ask" onSubmit={start}>
-        <h1>What maths question are you stuck on?</h1>
+        <h1>What do you want to work on?</h1>
+        <p className="small muted">
+          Ask a question to solve, or a topic you want to understand. The tutor picks{" "}
+          <strong>Solve</strong> or <strong>Learn</strong> for you.
+        </p>
         <label className="sr-only" htmlFor="question">
           Your question
         </label>
@@ -62,7 +72,7 @@ export function HomePage() {
           onKeyDown={onKeyDown}
           rows={4}
           maxLength={4000}
-          placeholder="Type the question the way it's written, e.g. Solve 3x + 5 = 20"
+          placeholder="e.g. Solve 3x + 5 = 20, or: What are fractions used for?"
           required
           aria-describedby="question-tip"
         />
@@ -75,7 +85,7 @@ export function HomePage() {
           </p>
         )}
         <button type="submit" disabled={busy || !question.trim()}>
-          {busy ? "The tutor is reading your question…" : "Ask the tutor"}
+          {busy ? "The tutor is reading your message…" : "Ask the tutor"}
         </button>
       </form>
 
@@ -92,7 +102,7 @@ export function HomePage() {
               <Link to={`/s/${s.id}`} className="flag-card">
                 <p className="quote clamp">{s.question}</p>
                 <div className="row small muted">
-                  <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+                  <SessionPill session={s} />
                   <span>{formatTime(s.created_at)}</span>
                 </div>
               </Link>
