@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { splitFirstSentence } from "../components/Transcript";
 import type { SessionDetail, TurnView } from "../types";
 
 const token = (role: string) => `x.${btoa(JSON.stringify({ role }))}.y`;
@@ -303,5 +304,104 @@ describe("student profile", () => {
     expect(await screen.findByLabelText("Invite link")).toHaveValue(
       `${window.location.origin}/app/invite/tok123`,
     );
+  });
+});
+
+describe("question screen polish", () => {
+  it("lands a signed-in student on the questions page, not the page they left", async () => {
+    let signedIn = false;
+    handler = (url) => {
+      if (url === "/auth/refresh") return [401, { detail: "no cookie" }];
+      if (url === "/auth/login") {
+        signedIn = true;
+        return [200, { access_token: token("student") }];
+      }
+      if (url === "/sessions" && signedIn) return [200, []];
+      return [404, {}];
+    };
+    renderAt("/profile");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email or username"), "rafi_9");
+    await user.type(screen.getByLabelText("Password"), "longenough");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("What maths question are you stuck on?")).toBeInTheDocument();
+  });
+
+  it("has a sign out button in the top nav", async () => {
+    asStudent((url) => (url === "/sessions" ? [200, []] : [200, {}]));
+    renderAt("/");
+    const nav = await screen.findByRole("navigation");
+    await userEvent.setup().click(within(nav).getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/auth/logout")).toBe(true);
+  });
+
+  it("asks the question on Enter and keeps Shift+Enter for a new line", async () => {
+    asStudent((url, init) => {
+      if (url === "/sessions" && init?.method === "POST") return [201, session];
+      if (url === "/sessions") return [200, []];
+      return [404, {}];
+    });
+    renderAt("/");
+    const user = userEvent.setup();
+    const box = await screen.findByLabelText("Your question");
+    await user.type(box, "Solve 3x + 5 = 20{Shift>}{Enter}{/Shift}for x");
+    expect(box).toHaveValue("Solve 3x + 5 = 20\nfor x");
+    expect(calls.some((c) => c.url === "/sessions" && c.init?.method === "POST")).toBe(false);
+    await user.type(box, "{Enter}");
+    expect(await screen.findByText(/What could you do to both sides/)).toBeInTheDocument();
+    expect(bodyOf("/sessions").question).toBe("Solve 3x + 5 = 20\nfor x");
+  });
+
+  it("does nothing on Enter when the box is empty", async () => {
+    asStudent((url) => (url === "/sessions" ? [200, []] : [404, {}]));
+    renderAt("/");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your question"), "{Enter}");
+    expect(calls.some((c) => c.url === "/sessions" && c.init?.method === "POST")).toBe(false);
+  });
+
+  it("highlights the 'usually covered later' line of the first above-level reply only", async () => {
+    const above = { safety_concern: false, off_topic: false, safety_level: "none", above_level: true };
+    const hard: SessionDetail = {
+      ...session,
+      question: "Differentiate $x^3$",
+      above_level: true,
+      turns: [
+        turn(0, "start", null, {
+          step: "nudge",
+          message:
+            "This one is usually covered in grade 10, so don't worry if it feels tough. What happens to the power $3$ when you differentiate $x^{3.5}$?",
+          flags: above,
+        }),
+        turn(1, "hint", null, { step: "hint", message: "Bring the power down. Then subtract one.", flags: above }, "t1"),
+      ],
+    };
+    asStudent((url) => (url === "/sessions/sess1" ? [200, hard] : [404, {}]));
+    const { container } = renderAt("/s/sess1");
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent("Challenge question");
+    expect(note).toHaveTextContent("usually covered in grade 10, so don't worry if it feels tough.");
+    expect(note).not.toHaveTextContent("What happens");
+    expect(container.querySelectorAll(".level-note")).toHaveLength(1);
+    expect(screen.getByText(/Bring the power down/)).toBeInTheDocument();
+  });
+});
+
+describe("splitFirstSentence", () => {
+  it("ignores full stops inside maths", () => {
+    expect(splitFirstSentence("Try $x = 2.5$ first. Then check.")).toEqual([
+      "Try $x = 2.5$ first.",
+      "Then check.",
+    ]);
+  });
+  it("splits at the first line break", () => {
+    expect(splitFirstSentence("Usually taught later\nLet's start")).toEqual([
+      "Usually taught later",
+      "Let's start",
+    ]);
+  });
+  it("keeps a one-sentence reply whole", () => {
+    expect(splitFirstSentence("Usually covered later!")).toEqual(["Usually covered later!", ""]);
   });
 });

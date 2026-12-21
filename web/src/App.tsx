@@ -45,6 +45,14 @@ function PendingInviteRedirect() {
   return null;
 }
 
+function SignOutButton() {
+  return (
+    <button className="link" onClick={() => logout()}>
+      Sign out
+    </button>
+  );
+}
+
 function AdminApp() {
   return (
     <>
@@ -53,9 +61,7 @@ function AdminApp() {
         <Link to="/admin/safety" className="brand">
           Tutor admin
         </Link>
-        <button className="link" onClick={() => logout()}>
-          Sign out
-        </button>
+        <SignOutButton />
       </header>
       <main>
         <Routes>
@@ -82,6 +88,7 @@ function StudentApp() {
             Questions
           </NavLink>
           <NavLink to="/profile">Profile</NavLink>
+          <SignOutButton />
         </nav>
       </header>
       <main>
@@ -111,6 +118,7 @@ function ParentApp() {
             Children
           </NavLink>
           <NavLink to="/profile">Profile</NavLink>
+          <SignOutButton />
         </nav>
       </header>
       <main>
