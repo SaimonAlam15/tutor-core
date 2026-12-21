@@ -28,7 +28,7 @@ class ChildReport(BaseModel):
     days: int
     since: datetime
     until: datetime
-    sessions: int
+    sessions: int  # Solve sessions: problems worked on (Learn chats are learn_sessions)
     solved: int  # got the right answer themselves
     solved_first_try: int  # right on the first attempt, with no hints
     solution_shown: int  # the ladder ended with the worked solution
@@ -40,5 +40,7 @@ class ChildReport(BaseModel):
     beyond_grade: int
     beyond_grade_topics: list[str]  # their syllabus tags, most practised first
     topics: list[TopicStat]  # from the tutor's syllabus tags, most practised first
-    by_day: list[DayStat]  # every day in the period, oldest first, zeros included
-    recent: list[SessionSummary]  # up to 10, newest first
+    learn_sessions: int = 0  # Learn chats: the child asked to understand a topic
+    explored_topics: list[str] = []  # their syllabus tags, most explored first
+    by_day: list[DayStat]  # every day in the period, oldest first, zeros included (both modes)
+    recent: list[SessionSummary]  # up to 10, newest first (both modes)

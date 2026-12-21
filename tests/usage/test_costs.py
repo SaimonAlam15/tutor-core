@@ -51,11 +51,13 @@ def test_each_turns_calls_are_saved_with_the_turn(db_factory):
         turns = {t.id: t.step for t in db.scalars(select(SessionTurn))}
         student_id = db.scalar(select(QuestionSession.student_id))
     by_turn = sorted((turns[c.turn_id], c.purpose) for c in calls)
-    # the hidden answer key for the leak guard is made alongside the first nudge
+    # the Learn/Solve route call comes first; the hidden answer key for the leak guard is
+    # made alongside the first nudge
     assert by_turn == [
         ("hint", "hint"),
         ("nudge", "answer_key"),
         ("nudge", "nudge"),
+        ("nudge", "route"),
     ]
     for c in calls:
         assert str(c.session_id) == sid and c.student_id == student_id
@@ -76,14 +78,15 @@ def test_solution_checks_are_counted_too(db_factory):
 
 
 def test_calls_before_a_failure_are_still_saved(db_factory):
-    """The nudge fails, so nothing of the session is saved, but the answer key call was
-    paid for and is kept, without a session."""
+    """The nudge fails, so nothing of the session is saved, but the route and answer key
+    calls were paid for and are kept, without a session."""
     client = signed_out_client(db_factory, PricedProvider(fail_on="nudge"), guard_hints=True)
     client.headers.update(sign_in_new_student(client))
     r = client.post("/sessions", json={"question": "What is 3/4 of 64?"})
     assert r.status_code == 502
-    (call,) = _calls(db_factory)
-    assert call.purpose == "answer_key" and call.session_id is None and call.student_id
+    calls = _calls(db_factory)
+    assert [c.purpose for c in calls] == ["route", "answer_key"]
+    assert all(c.session_id is None and c.student_id for c in calls)
     with db_factory() as db:
         assert db.scalar(select(QuestionSession)) is None
 
@@ -99,8 +102,8 @@ def test_a_failed_action_keeps_the_session_link(db_factory):
     r = client.post(f"/sessions/{sid}/actions", json={"type": "answer", "text": "41"})
     assert r.status_code == 502
     calls = _calls(db_factory)
-    assert [c.purpose for c in calls] == ["nudge", "check_feedback", "check_feedback"]
-    assert calls[2].turn_id is None and str(calls[2].session_id) == sid
+    assert [c.purpose for c in calls] == ["route", "nudge", "check_feedback", "check_feedback"]
+    assert calls[3].turn_id is None and str(calls[2].session_id) == sid
 
 
 # ------------------------------------------------------------------ report

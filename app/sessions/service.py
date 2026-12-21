@@ -1,5 +1,9 @@
 """Question sessions: the server keeps the question, attempts, hints and replies, and decides
-which tutor step each student action gets (see ladder.py)."""
+which tutor step each student action gets (see ladder.py).
+
+Two modes. Solve: one problem, worked through with the hint ladder. Learn: a conversation that
+explains a topic, with no tries or solutions; a specific problem typed there is handed back to
+Solve, never solved (see tutor_core/route.py and "Learn mode" in the tutor policy)."""
 
 from __future__ import annotations
 
@@ -12,13 +16,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, object_session
 
 from tutor_core.guard import AnswerKey
+from tutor_core.learn import learn_message
 from tutor_core.usage import UsageMeter
 
 from ..students.models import Student
 from ..tutoring.service import TurnResult, Tutor, TutorError
 from ..usage.repository import UsageRepository
 from .ladder import LadderRules, can_request_solution, follow_up_after_wrong_answer
-from .models import QuestionSession, SafetyFlag, SessionTurn
+from .models import QuestionSession, SafetyFlag, SessionMode, SessionTurn
 from .schemas import ActionRequest, SessionDetail, SessionSummary, StartSessionRequest, TurnView
 
 
@@ -56,43 +61,138 @@ def check_daily_limit(db: Session, student: Student, limit: int, timezone: str) 
 def start_session(
     db: Session, tutor: Tutor, student: Student, data: StartSessionRequest
 ) -> QuestionSession:
+    """Raises SessionNotFound if from_session_id isn't one of the student's sessions."""
+    source = get_session(db, data.from_session_id, student) if data.from_session_id else None
+    tutor = tutor.with_meter(UsageMeter())
+    # the route call's usage is saved with the first turn
+    mode = SessionMode.SOLVE
+    if data.mode == "auto":
+        mode = SessionMode(tutor.route(data.question, grade=student.grade).mode)
+    return _start(db, tutor, student, data.question, data.subject, mode, source)
+
+
+def start_practice(
+    db: Session, tutor: Tutor, student: Student, session_id: uuid.UUID
+) -> QuestionSession:
+    """Learn -> Solve: the tutor writes one practice problem on the Learn chat's topic, which
+    starts a new Solve session (the hint ladder as usual)."""
+    source = get_session(db, session_id, student)
+    if source.mode != SessionMode.LEARN:
+        raise ActionNotAllowed("practice problems come from a Learn chat")
+    tutor = tutor.with_meter(UsageMeter())
+    try:
+        made = tutor.step(
+            _learn_history(source, "Please give me one practice problem on this to try."),
+            grade=source.grade,
+            step="practice",
+            board=source.board,
+            subject=source.subject,
+            interests=source.interests,
+            language=source.language,
+        )
+        problem = (made.reply.check_question or "").strip()
+        if not problem:
+            raise TutorError("model returned invalid output")
+    except TutorError:
+        _save_failed_usage(db, tutor, student.id, session_id=source.id)
+        raise
+    return _start(db, tutor, student, problem, source.subject, SessionMode.SOLVE, source)
+
+
+def start_learning(
+    db: Session, tutor: Tutor, student: Student, session_id: uuid.UUID
+) -> QuestionSession:
+    """Solve -> Learn: a Learn chat about the topic of a Solve question. The tutor gets the
+    question as context but is told not to solve it, so this can't get round the ladder."""
+    source = get_session(db, session_id, student)
+    if source.mode != SessionMode.SOLVE:
+        raise ActionNotAllowed("this is already a Learn chat")
+    tags = (
+        list(dict.fromkeys(source.turns[0].reply.get("objective_tags") or []))
+        if source.turns
+        else []
+    )
+    opening = (
+        f"Can you teach me about {_join(tags[:3])}?"
+        if tags
+        else "Can you teach me the ideas behind this question?"
+    )
+    context = (
+        f"{opening}\n\n(For the tutor: the student was working on this problem in Solve mode: "
+        f"{source.question}\nTeach the general ideas behind it, with your own examples. Don't "
+        "solve that problem or start it: they go back to Solve for it.)"
+    )
+    tutor = tutor.with_meter(UsageMeter())
+    return _start(
+        db, tutor, student, opening, source.subject, SessionMode.LEARN, source, first=context
+    )
+
+
+def _join(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _start(
+    db: Session,
+    tutor: Tutor,
+    student: Student,
+    question: str,
+    subject: str,
+    mode: SessionMode,
+    source: QuestionSession | None,
+    *,
+    first: str | None = None,
+) -> QuestionSession:
+    """tutor must already have a meter. first: the model's message for the opening Learn reply,
+    if it isn't just the question."""
     # a copy of the profile, so old sessions keep the grade they were asked at
     qs = QuestionSession(
         id=uuid.uuid4(),  # set now, so usage rows can point at it before the first flush
         student_id=student.id,
-        subject=data.subject,
+        subject=subject,
+        mode=mode,
         grade=student.grade,
         board=student.board,
-        question=data.question,
+        question=question,
         language=student.language,
         interests=student.interests,
         status="open",
         attempts_used=0,
         hints_given=0,
+        from_session_id=source.id if source else None,
     )
     db.add(qs)
-    tutor = tutor.with_meter(UsageMeter())
     key = None
     try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            if tutor.guard_hints:  # made alongside the nudge, so it adds no wait usually
-                key = pool.submit(tutor.make_answer_key, data.question)
-            first = _run(
+        if mode == SessionMode.LEARN:
+            first_turn = _run(
                 qs,
                 tutor,
                 action="start",
                 student_input=None,
-                step="nudge",
-                message=data.question,
-                answer_key=key,
+                step="learn",
+                message=first or question,
             )
+        else:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                if tutor.guard_hints:  # made alongside the nudge, so it adds no wait usually
+                    key = pool.submit(tutor.make_answer_key, question)
+                first_turn = _run(
+                    qs,
+                    tutor,
+                    action="start",
+                    student_input=None,
+                    step="nudge",
+                    message=question,
+                    answer_key=key,
+                )
     except TutorError:
         _save_failed_usage(db, tutor, student.id, session_id=None)
         raise
     if key is not None:
         k = key.result()
         qs.answer_key, qs.answer_kind, qs.answer_key_status = k.answer, k.kind, k.status
-    _save_usage(qs, tutor, first)  # the answer key call, if it finished after the nudge
+    _save_usage(qs, tutor, first_turn)  # the answer key call, if it finished after the nudge
     db.commit()
     return qs
 
@@ -130,6 +230,10 @@ def take_action(
     qs = db.get(QuestionSession, session_id, with_for_update=True)
     if qs is None or qs.student_id != student.id:
         raise SessionNotFound(session_id)
+    if qs.mode == SessionMode.LEARN and action.type not in ("message", "explain"):
+        raise ActionNotAllowed("this is a Learn chat: just type your next question or reply")
+    if qs.mode == SessionMode.SOLVE and action.type == "message":
+        raise ActionNotAllowed("this question is in Solve mode: send an answer or ask for a hint")
     if action.type != "explain" and qs.status != "open":
         raise ActionNotAllowed(f"this question is finished ({qs.status}); start a new session")
     if rules.max_turns and len(qs.turns) >= rules.max_turns:
@@ -149,7 +253,20 @@ def _act(
     qs: QuestionSession, tutor: Tutor, rules: LadderRules, action: ActionRequest
 ) -> list[SessionTurn]:
     new: list[SessionTurn] = []
-    if action.type == "hint":
+    if action.type == "message":  # Learn
+        new.append(
+            _run(
+                qs,
+                tutor,
+                action="message",
+                student_input=action.text,
+                step="learn",
+                message=_learn_history(qs, action.text),
+                check_due=check_due(qs),
+            )
+        )
+
+    elif action.type == "hint":
         new.append(
             _run(
                 qs,
@@ -237,7 +354,7 @@ def _act(
                 student_input=action.text,
                 step="explain_my_way",
                 style_request=action.text,
-                message=_with_history(
+                message=(_learn_history if qs.mode == SessionMode.LEARN else _with_history)(
                     qs,
                     f"Your last explanation:\n{last}\n\n"
                     f"Please explain it differently: {action.text}",
@@ -257,6 +374,7 @@ def _run(
     message: str,
     style_request: str = "none",
     answer_key: AnswerKey | Future | None = None,
+    check_due: bool = False,
 ) -> SessionTurn:
     if answer_key is None and qs.answer_key_status is not None:
         answer_key = AnswerKey(qs.answer_key, qs.answer_kind, qs.answer_key_status)
@@ -274,6 +392,7 @@ def _run(
         interests=qs.interests,
         language=qs.language,
         style_request=style_request,
+        check_due=check_due,
     )
     v = result.reply.verification
     turn = SessionTurn(
@@ -352,6 +471,35 @@ def _with_history(qs: QuestionSession, request: str) -> str:
     return f"Question: {qs.question}\n\nConversation so far:\n{history}\n\n{request}"
 
 
+def _learn_history(qs: QuestionSession, request: str) -> str:
+    """The student message for a Learn reply after the first: how the chat opened, the
+    conversation so far, then what the student says now."""
+    history: list[tuple[str, str]] = []
+    for t in qs.turns[-HISTORY_TURNS:]:
+        if t.action == "start":
+            history.append(("student", qs.question))
+        elif t.action == "message":
+            history.append(("student", t.student_input))
+        elif t.action == "explain":
+            history.append(("explain", t.student_input))
+        history.append(("tutor", t.reply["message"]))
+    return learn_message(qs.question, history, request)
+
+
+CHECK_EVERY = 3  # Learn: a check question on about one reply in three
+
+
+def check_due(qs: QuestionSession) -> bool:
+    """Whether the next Learn reply should end with an optional check question: when the last
+    CHECK_EVERY - 1 replies had none. So never the first reply, then about one reply in three."""
+    since = 0
+    for t in reversed(qs.turns):
+        if t.reply.get("check_question"):
+            break
+        since += 1
+    return since >= CHECK_EVERY - 1
+
+
 def _attempts_summary(qs: QuestionSession) -> str:
     tries = [
         (t.student_input, t.reply.get("answer_verdict"))
@@ -366,18 +514,24 @@ def _attempts_summary(qs: QuestionSession) -> str:
 
 
 def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
+    solve = qs.mode == SessionMode.SOLVE
     return SessionSummary(
         id=qs.id,
+        mode=qs.mode,
         subject=qs.subject,
         grade=qs.grade,
         question=qs.question,
         status=qs.status,
         attempts_used=qs.attempts_used,
-        attempts_left=max(0, rules.max_attempts - qs.attempts_used) if qs.status == "open" else 0,
+        attempts_left=max(0, rules.max_attempts - qs.attempts_used)
+        if solve and qs.status == "open"
+        else 0,
         hints_given=qs.hints_given,
         above_level=qs.above_level,
-        can_request_solution=qs.status == "open"
+        can_request_solution=solve
+        and qs.status == "open"
         and can_request_solution(rules, qs.attempts_used, qs.hints_given),
+        from_session_id=qs.from_session_id,
         created_at=qs.created_at,
     )
 

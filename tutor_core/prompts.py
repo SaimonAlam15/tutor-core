@@ -48,6 +48,7 @@ def build_system_prompt(
     language: str = "English",
     style_request: str = "none",
     attempts: str = "none yet",
+    check_due: bool = False,
 ) -> str:
     values = {
         "grade": str(grade),
@@ -59,6 +60,7 @@ def build_system_prompt(
         "hints_given": str(hints_given),
         "attempts_summary": attempts,
         "style_request": style_request,
+        "check_due": "yes" if check_due else "no",
     }
     text = re.sub(r"<!--.*?-->", "", template, flags=re.S)  # drop authoring comments
     for k, v in values.items():

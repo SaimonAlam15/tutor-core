@@ -33,13 +33,19 @@ class SessionStatus(enum.StrEnum):
     SOLUTION_SHOWN = "solution_shown"
 
 
+class SessionMode(enum.StrEnum):
+    SOLVE = "solve"  # one problem, worked through with the hint ladder
+    LEARN = "learn"  # a conversation about a topic: explanations, no tries or solutions
+
+
 class AnswerKeyStatus(enum.StrEnum):
     VERIFIED = "verified"
     UNVERIFIED = "unverified"
 
 
 class QuestionSession(Base):
-    """One student working through one question."""
+    """One student working through one question (Solve), or talking through a topic (Learn).
+    For Learn, `question` is the student's opening message and the ladder counters stay 0."""
 
     __tablename__ = "question_sessions"
     __mapper_args__ = {"eager_defaults": True}
@@ -51,6 +57,9 @@ class QuestionSession(Base):
     question: Mapped[str] = mapped_column(Text)
     language: Mapped[Language] = mapped_column(str_enum(Language), default=Language.ENGLISH)
     interests: Mapped[str] = mapped_column(String(200))
+    mode: Mapped[SessionMode] = mapped_column(
+        str_enum(SessionMode), default=SessionMode.SOLVE, server_default=SessionMode.SOLVE.value
+    )
     status: Mapped[SessionStatus] = mapped_column(
         str_enum(SessionStatus), default=SessionStatus.OPEN
     )
@@ -75,6 +84,11 @@ class QuestionSession(Base):
         ForeignKey("students.id", ondelete="CASCADE"), nullable=True, index=True
     )
     student: Mapped[Student | None] = relationship(back_populates="sessions")
+    # the session this one was started from: a Learn chat's practice problem or pasted problem,
+    # or the Solve question whose topic a Learn chat explains
+    from_session_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("question_sessions.id", ondelete="SET NULL")
+    )
 
 
 class SessionTurn(Base):
@@ -89,7 +103,8 @@ class SessionTurn(Base):
         ForeignKey("question_sessions.id", ondelete="CASCADE"), index=True
     )
     position: Mapped[int]
-    action: Mapped[str] = mapped_column(String(16))  # start|hint|answer|solution|explain
+    # start|hint|answer|solution|explain (Solve); start|message|explain (Learn)
+    action: Mapped[str] = mapped_column(String(16))
     student_input: Mapped[str | None] = mapped_column(Text)
     step: Mapped[str] = mapped_column(String(32))
     reply: Mapped[dict] = mapped_column(JSONB)

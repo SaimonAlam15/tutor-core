@@ -40,15 +40,72 @@ def start(
     rules: LadderRules = Depends(get_ladder_rules),
     settings: Settings = Depends(get_settings),
 ) -> SessionDetail:
-    """Start a question. The tutor replies with a nudge."""
+    """Start a session. With mode "auto" the tutor picks Solve (a specific problem: the reply is
+    a nudge) or Learn (understanding a topic: the reply explains it)."""
+    _check_daily_limit(db, student, settings)
+    try:
+        qs = service.start_session(db, tutor, student, data)
+    except service.SessionNotFound:
+        raise HTTPException(status_code=404, detail="session not found") from None
+    except TutorError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return service.to_detail(qs, rules)
+
+
+@router.post(
+    "/{session_id}/practice",
+    response_model=SessionDetail,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "Not a Learn chat"}, 429: {"description": "Daily limit"}},
+)
+def practice(
+    session_id: uuid.UUID,
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+    tutor: Tutor = Depends(get_tutor),
+    rules: LadderRules = Depends(get_ladder_rules),
+    settings: Settings = Depends(get_settings),
+) -> SessionDetail:
+    """Learn -> Solve: a new Solve session with a practice problem on the Learn chat's topic."""
+    _check_daily_limit(db, student, settings)
+    return _spin_off(service.start_practice, db, tutor, student, session_id, rules)
+
+
+@router.post(
+    "/{session_id}/learn",
+    response_model=SessionDetail,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "Already a Learn chat"}, 429: {"description": "Daily limit"}},
+)
+def learn(
+    session_id: uuid.UUID,
+    student: Student = Depends(get_current_student),
+    db: Session = Depends(get_db),
+    tutor: Tutor = Depends(get_tutor),
+    rules: LadderRules = Depends(get_ladder_rules),
+    settings: Settings = Depends(get_settings),
+) -> SessionDetail:
+    """Solve -> Learn: a new Learn chat about the topic of a Solve question."""
+    _check_daily_limit(db, student, settings)
+    return _spin_off(service.start_learning, db, tutor, student, session_id, rules)
+
+
+def _check_daily_limit(db: Session, student: Student, settings: Settings) -> None:
     try:
         service.check_daily_limit(
             db, student, settings.daily_question_limit, settings.report_timezone
         )
     except service.DailyLimitReached as exc:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
+
+
+def _spin_off(start, db, tutor, student, session_id, rules) -> SessionDetail:
     try:
-        qs = service.start_session(db, tutor, student, data)
+        qs = start(db, tutor, student, session_id)
+    except service.SessionNotFound:
+        raise HTTPException(status_code=404, detail="session not found") from None
+    except service.ActionNotAllowed as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except TutorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return service.to_detail(qs, rules)
@@ -86,8 +143,9 @@ def act(
     tutor: Tutor = Depends(get_tutor),
     rules: LadderRules = Depends(get_ladder_rules),
 ) -> ActionResponse:
-    """hint | answer (text = the answer) | solution | explain (text = the style).
-    The server chooses the tutor step(s) from the session's attempts and hints."""
+    """Solve: hint | answer (text = the answer) | solution. Learn: message (text = what the
+    student says). Both: explain (text = the style).
+    The server chooses the tutor step(s) from the session's mode, attempts and hints."""
     try:
         qs, turns = service.take_action(db, tutor, rules, student, session_id, action)
     except service.SessionNotFound:
