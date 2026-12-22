@@ -90,7 +90,7 @@ export function SessionPage() {
         ← Your questions
       </Link>
       <section className="panel question">
-        <span className="who">Your question</span>
+        <span className="who">Your question{session.from_photo && " (from your photo)"}</span>
         <MathText text={session.question} />
       </section>
 

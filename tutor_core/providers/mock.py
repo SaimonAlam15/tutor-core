@@ -4,7 +4,7 @@ import json
 import re
 
 from ..answer_check import check
-from .base import Provider
+from .base import Completion, Image, Provider
 
 NOT_AN_ATTEMPT = {"", "idk", "i don't know", "dont know", "?", "no idea"}
 # topics the mock treats as beyond grade 8 (the real model judges from the curriculum)
@@ -81,6 +81,21 @@ class MockProvider(Provider):
                 checkable={"kind": item["kind"], "compute": item.get("verify", "")},
             )
         return json.dumps(out)
+
+    def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
+        """A fixed reading for any picture, so the photo flow works without a real model."""
+        return Completion(
+            json.dumps(
+                {
+                    "contains": "question",
+                    "question": "Solve $2x + 3 = 11$",
+                    "has_diagram": False,
+                    "personal_message": False,
+                    "shows_person": False,
+                    "inappropriate": False,
+                }
+            )
+        )
 
 
 def _grade(system: str) -> int:

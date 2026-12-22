@@ -62,7 +62,9 @@ export function FlagDetailPage() {
       </div>
 
       <h2>Whole session</h2>
-      <p className="muted small">Question: {flag.question}</p>
+      <p className="muted small">
+        Question{flag.from_photo && " (read from a photo, which isn't kept)"}: {flag.question}
+      </p>
       <ol className="transcript">
         {flag.turns.map((t) => {
           const flagged = t.position === flag.flagged_position;
