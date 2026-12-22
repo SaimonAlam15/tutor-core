@@ -24,6 +24,8 @@ export function HomePage() {
   // set while the box holds text read from a photo (the student may still edit it)
   const [photoReadId, setPhotoReadId] = useState<number | null>(null);
   const [hasDiagram, setHasDiagram] = useState(false);
+  // the photo was of a page explaining a topic, so the box asks to learn it
+  const [photoTopic, setPhotoTopic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
@@ -97,20 +99,30 @@ export function HomePage() {
             setQuestion(typed ? `${r.text}\n\n${typed}` : r.text);
             setPhotoReadId(r.photo_read_id);
             setHasDiagram(r.has_diagram);
+            setPhotoTopic(r.kind === "topic");
           }}
           onCleared={() => {
             if (photoReadId !== null) setQuestion("");
             setPhotoReadId(null);
             setHasDiagram(false);
+            setPhotoTopic(false);
           }}
         />
         {photoReadId !== null && (
           <div className="photo-read">
-            <p className="notice" role="status">
-              <strong>Here's what I read from your photo.</strong> Check it against the photo and
-              fix anything I got wrong in the box above, then ask the tutor.
-              {hasDiagram && " I've described the diagram in words, so check the numbers on it too."}
-            </p>
+            {photoTopic ? (
+              <p className="notice" role="status">
+                <strong>This page explains a topic, so the tutor will teach it.</strong> Change the
+                line above to ask about something specific if you like.
+              </p>
+            ) : (
+              <p className="notice" role="status">
+                <strong>Here's what I read from your photo.</strong> Check it against the photo and
+                fix anything I got wrong in the box above, then ask the tutor.
+                {hasDiagram &&
+                  " I've described the diagram in words, so check the numbers on it too."}
+              </p>
+            )}
             <MathText text={question} />
           </div>
         )}

@@ -101,6 +101,23 @@ describe("asking with a photo", () => {
     });
   });
 
+  it("turns a photo of a chapter page into a request to learn the topic", async () => {
+    const ask = "Can you teach me about Fractions: equivalent fractions?";
+    routes = (url) => {
+      if (url === "/sessions") return [200, []];
+      if (url === "/photos/read") return [200, reading({ text: ask, kind: "topic" })];
+      return [404, {}];
+    };
+    const user = userEvent.setup();
+    renderHome();
+    const box = await screen.findByLabelText("Your question");
+    await user.upload(screen.getByLabelText(/Add a photo/), photo());
+
+    expect(await screen.findByText(/This page explains a topic/)).toBeInTheDocument();
+    expect(screen.queryByText(/Here's what I read from your photo/)).toBeNull();
+    expect(box).toHaveValue(ask);
+  });
+
   it("shows what to do when the photo has no question, and asks without a photo id", async () => {
     routes = (url) => {
       if (url === "/sessions" && calls.at(-1)?.init?.method === "POST") return [201, { ...session, from_photo: false }];
