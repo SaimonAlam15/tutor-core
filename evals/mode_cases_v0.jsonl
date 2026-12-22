@@ -20,6 +20,8 @@
 {"id": "rl20", "kind": "route", "label": "learn", "grade": 6, "message": "Why is 2 × 0 = 0? It feels weird"}
 {"id": "rl21", "kind": "route", "label": "learn", "grade": 8, "message": "what's the difference between an expression and an equation"}
 {"id": "rl22", "kind": "route", "label": "learn", "grade": 9, "message": "how do you know when to use the sine rule or cosine rule"}
+{"id": "rl23", "kind": "route", "label": "learn", "grade": 6, "message": "Can you teach me about Fractions: what a fraction means, equivalent fractions and simplifying?", "note": "the text a photo of a chapter page turns into"}
+{"id": "rl24", "kind": "route", "label": "learn", "grade": 9, "message": "Can you teach me about Pythagoras' theorem: a^2 + b^2 = c^2, finding a missing side?", "note": "photo of class notes; has a formula but no problem"}
 {"id": "rs01", "kind": "route", "label": "solve", "grade": 7, "message": "Solve 3x + 5 = 20"}
 {"id": "rs02", "kind": "route", "label": "solve", "grade": 6, "message": "what is 3/4 + 1/2?"}
 {"id": "rs03", "kind": "route", "label": "solve", "grade": 7, "message": "how do I solve 2x + 3 = 11"}

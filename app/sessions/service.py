@@ -80,9 +80,10 @@ def start_session(
         if photo_read is None:
             raise PhotoReadNotFound("That photo has already been used. Please send it again.")
     tutor = tutor.with_meter(UsageMeter())
-    # the route call's usage is saved with the first turn. A photo is of a problem: Solve.
+    # the route call's usage is saved with the first turn. A photo goes through it too: a
+    # photo of a chapter page or notes asks to learn a topic (see tutor_core/photo.py)
     mode = SessionMode.SOLVE
-    if data.mode == "auto" and photo_read is None:
+    if data.mode == "auto":
         mode = SessionMode(tutor.route(data.question, grade=student.grade).mode)
     return _start(
         db, tutor, student, data.question, data.subject, mode, source, photo_read=photo_read
