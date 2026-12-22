@@ -77,6 +77,7 @@ def _summary(flag: SafetyFlag, student: Student | None) -> FlagSummary:
         student=_student(student) if student else None,
         session_id=flag.session_id,
         question=flag.session.question,
+        from_photo=flag.session.from_photo,
         student_input=flag.student_input,
         tutor_message=str(flag.turn.reply.get("message", "")),
         reviewed_at=flag.reviewed_at,

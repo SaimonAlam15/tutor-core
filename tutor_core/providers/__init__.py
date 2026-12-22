@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .base import Completion, Provider, Usage
+from .base import Completion, Image, Provider, Usage
 from .mock import MockProvider
 
 PROVIDERS = ("mock", "anthropic", "openai")
@@ -27,4 +27,4 @@ def make_provider(
     raise ValueError(f"unknown provider {name}")
 
 
-__all__ = ["PROVIDERS", "Completion", "MockProvider", "Provider", "Usage", "make_provider"]
+__all__ = ["PROVIDERS", "Completion", "Image", "MockProvider", "Provider", "Usage", "make_provider"]

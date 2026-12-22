@@ -27,6 +27,7 @@ class FlagSummary(BaseModel):
     student: FlagStudent | None  # None for sessions from before sign-in existed
     session_id: uuid.UUID
     question: str
+    from_photo: bool = False  # the question was read from a photo (the photo isn't kept)
     student_input: str | None  # what the student wrote on the flagged turn
     tutor_message: str  # what the tutor replied
     reviewed_at: datetime | None

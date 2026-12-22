@@ -67,6 +67,8 @@ class QuestionSession(Base):
     hints_given: Mapped[int] = mapped_column(default=0)
     # the tutor said the question needs maths from a later grade (flags.above_level on any turn)
     above_level: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # the question was read from a photo, then checked by the student (the photo isn't kept)
+    from_photo: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # hidden answer key for the leak guard; never returned by the API
     answer_key: Mapped[str | None] = mapped_column(Text)
     answer_kind: Mapped[str | None] = mapped_column(String(16))

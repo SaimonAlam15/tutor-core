@@ -13,7 +13,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from .providers.base import Completion, Provider, Usage
+from .providers.base import Completion, Image, Provider, Usage
 
 STEP_RE = re.compile(r"Requested step: \*\*(\w+)\*\*")
 
@@ -62,7 +62,15 @@ class MeteredProvider(Provider):
 
     def complete_with_usage(self, system: str, user: str) -> Completion:
         t0 = time.time()
-        out = self.inner.complete_with_usage(system, user)
+        return self._record(system, user, self.inner.complete_with_usage(system, user), t0)
+
+    def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
+        t0 = time.time()
+        out = self.inner.complete_with_image(system, user, image)
+        return self._record(system, user, out, t0)
+
+    def _record(self, system: str, user: str, out: Completion, t0: float) -> Completion:
+        # an estimate for a picture call leaves out the image tokens; real providers report them
         usage = out.usage or Usage.estimate(system, user, out.text)
         m = STEP_RE.search(system)
         self.meter.add(

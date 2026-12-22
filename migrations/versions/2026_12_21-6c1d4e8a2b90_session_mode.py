@@ -1,7 +1,7 @@
 """question_sessions: mode (solve|learn) and from_session_id
 
 Revision ID: 6c1d4e8a2b90
-Revises: 3f2a9c1d8e47
+Revises: 9d4e1b7c2a60
 Create Date: 2026-12-21 13:00:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "6c1d4e8a2b90"
-down_revision: str | Sequence[str] | None = "3f2a9c1d8e47"
+down_revision: str | Sequence[str] | None = "9d4e1b7c2a60"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

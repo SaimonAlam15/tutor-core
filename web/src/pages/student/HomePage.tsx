@@ -1,7 +1,9 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { PhotoPicker } from "../../components/PhotoPicker";
 import { formatTime } from "../../format";
+import { MathText } from "../../MathText";
 import type { SessionDetail, SessionStatus, SessionSummary } from "../../types";
 
 export const STATUS_LABEL: Record<SessionStatus, string> = {
@@ -13,6 +15,9 @@ export const STATUS_LABEL: Record<SessionStatus, string> = {
 export function HomePage() {
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
+  // set while the box holds text read from a photo (the student may still edit it)
+  const [photoReadId, setPhotoReadId] = useState<number | null>(null);
+  const [hasDiagram, setHasDiagram] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
@@ -31,13 +36,25 @@ export function HomePage() {
     try {
       const session = await api<SessionDetail>("/sessions", {
         method: "POST",
-        body: JSON.stringify({ question: question.trim(), subject: "maths" }),
+        body: JSON.stringify({
+          question: question.trim(),
+          subject: "maths",
+          ...(photoReadId !== null ? { photo_read_id: photoReadId } : {}),
+        }),
       });
       navigate(`/s/${session.id}`, { state: { session } });
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not reach the server.");
       setBusy(false);
     }
+  }
+
+  /** Enter asks the question; Shift+Enter starts a new line. Not while an input method
+   * (e.g. a Bangla keyboard) is still composing a word. */
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    if (!busy && question.trim()) e.currentTarget.form?.requestSubmit();
   }
 
   return (
@@ -51,11 +68,42 @@ export function HomePage() {
           id="question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={onKeyDown}
           rows={4}
           maxLength={4000}
           placeholder="Type the question the way it's written, e.g. Solve 3x + 5 = 20"
           required
+          aria-describedby="question-tip"
         />
+        <p id="question-tip" className="small muted">
+          Press Enter to ask. Shift+Enter starts a new line.
+        </p>
+        <PhotoPicker
+          note={photoReadId === null ? question : ""}
+          disabled={busy}
+          onRead={(r) => {
+            // anything typed before the photo (e.g. "only part b") stays, after the question
+            const typed = photoReadId === null ? question.trim() : "";
+            setQuestion(typed ? `${r.text}\n\n${typed}` : r.text);
+            setPhotoReadId(r.photo_read_id);
+            setHasDiagram(r.has_diagram);
+          }}
+          onCleared={() => {
+            if (photoReadId !== null) setQuestion("");
+            setPhotoReadId(null);
+            setHasDiagram(false);
+          }}
+        />
+        {photoReadId !== null && (
+          <div className="photo-read">
+            <p className="notice" role="status">
+              <strong>Here's what I read from your photo.</strong> Check it against the photo and
+              fix anything I got wrong in the box above, then ask the tutor.
+              {hasDiagram && " I've described the diagram in words, so check the numbers on it too."}
+            </p>
+            <MathText text={question} />
+          </div>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -80,6 +128,7 @@ export function HomePage() {
                 <p className="quote clamp">{s.question}</p>
                 <div className="row small muted">
                   <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+                  {s.from_photo && <span>📷 Photo</span>}
                   <span>{formatTime(s.created_at)}</span>
                 </div>
               </Link>
