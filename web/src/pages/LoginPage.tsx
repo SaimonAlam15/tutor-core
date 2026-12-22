@@ -1,8 +1,10 @@
 import { type FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ApiError, login } from "../api";
+import { pendingInvite } from "../invite";
 
 export function LoginPage() {
+  const navigate = useNavigate();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -14,6 +16,10 @@ export function LoginPage() {
     setError(null);
     try {
       await login(name.trim(), password);
+      // start on the home screen (questions for a student), not on whatever page the
+      // previous user signed out from; an invite link opened before signing in comes first
+      const invite = pendingInvite();
+      navigate(invite ? `/invite/${invite}` : "/", { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiError ? err.detail : "Could not reach the server.",

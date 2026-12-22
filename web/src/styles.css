@@ -78,6 +78,8 @@ button.wide { width: 100%; }
 /* --- student top bar --- */
 .topnav { display: flex; gap: 16px; }
 .topnav a { color: #dce7f2; text-decoration: none; }
+.topnav button.link { color: #dce7f2; text-decoration: none; font: inherit; cursor: pointer; }
+.topnav button.link:hover { color: #fff; text-decoration: underline; }
 .topnav a.active { color: #fff; font-weight: 600; text-decoration: underline; }
 
 /* --- home --- */
@@ -132,6 +134,10 @@ a.button.primary { background: var(--blue); color: #fff; }
 .topics li { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .topics li:last-child { border-bottom: none; }
 .bottom-gap { margin-bottom: 16px; }
+
+/* "usually covered later" line on an above-level question: friendly, not a warning */
+.level-note { background: #fff8e1; border: 1px solid #f3d98b; border-left: 4px solid #e0a800; border-radius: 12px; padding: 12px 14px; }
+.level-note-tag { display: inline-block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #8a6100; margin-bottom: 2px; }
 
 /* --- photo of a question (home ask box) --- */
 .photo-picker { margin: 8px 0; }

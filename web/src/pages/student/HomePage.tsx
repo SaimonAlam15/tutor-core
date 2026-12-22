@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { PhotoPicker } from "../../components/PhotoPicker";
@@ -49,6 +49,14 @@ export function HomePage() {
     }
   }
 
+  /** Enter asks the question; Shift+Enter starts a new line. Not while an input method
+   * (e.g. a Bangla keyboard) is still composing a word. */
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    if (!busy && question.trim()) e.currentTarget.form?.requestSubmit();
+  }
+
   return (
     <>
       <form className="panel ask" onSubmit={start}>
@@ -60,11 +68,16 @@ export function HomePage() {
           id="question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={onKeyDown}
           rows={4}
           maxLength={4000}
           placeholder="Type the question the way it's written, e.g. Solve 3x + 5 = 20"
           required
+          aria-describedby="question-tip"
         />
+        <p id="question-tip" className="small muted">
+          Press Enter to ask. Shift+Enter starts a new line.
+        </p>
         <PhotoPicker
           note={photoReadId === null ? question : ""}
           disabled={busy}
