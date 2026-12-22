@@ -1,5 +1,6 @@
-"""Learn mode: topic questions get a conversation that explains, problems keep the hint ladder,
-and a problem typed into a Learn chat is handed back to Solve, never solved there."""
+"""Learn mode: the student picks Learn or Solve. Learn explains topics in a conversation; Solve
+keeps the hint ladder. A topic sent to Solve is pointed to Learn, and a problem typed into a
+Learn chat gets the ideas behind it, never its solution, plus an offer of Solve."""
 
 import json
 import re
@@ -16,9 +17,9 @@ def _say(client, sid, text):
     return r.json()
 
 
-def test_a_topic_question_starts_a_learn_chat(client_for):
+def test_a_learn_question_starts_a_learn_chat(client_for):
     client = client_for(MockProvider({}))
-    r = client.post("/sessions", json={"question": "What are fractions used for?"})
+    r = client.post("/sessions", json={"question": "What are fractions used for?", "mode": "learn"})
 
     assert r.status_code == 201, r.text
     body = r.json()
@@ -30,29 +31,51 @@ def test_a_topic_question_starts_a_learn_chat(client_for):
     assert client.get("/sessions").json()[0]["mode"] == "learn"
 
 
-def test_a_problem_starts_a_solve_session(client_for):
-    client = client_for(MockProvider({}))
+def test_solve_is_the_default_and_no_call_picks_the_mode(client_for):
+    provider = ScriptedProvider()
+    client = client_for(provider)
     body = client.post("/sessions", json={"question": "Solve 3x + 5 = 20"}).json()
     assert body["mode"] == "solve" and body["attempts_left"] == 3
     assert body["turns"][0]["step"] == "nudge"
+    assert provider.steps() == ["nudge"]  # one call: the student's choice needs no routing
+    r = client.post("/sessions", json={"question": "x", "mode": "auto"})
+    assert r.status_code == 422
 
 
-def test_mode_solve_skips_the_route_call(client_for):
-    provider = ScriptedProvider()
-    provider.route_mode = "learn"
-    client = client_for(provider)
-    body = client.post("/sessions", json={"question": "What is 3/4 of 64?", "mode": "solve"}).json()
-    assert body["mode"] == "solve" and not getattr(provider, "routes", [])
-
+def test_a_topic_sent_to_solve_is_pointed_to_learn(client_for):
+    client = client_for(MockProvider({}))
     body = client.post("/sessions", json={"question": "What are fractions?"}).json()
-    assert body["mode"] == "learn" and provider.routes == [
-        "Student's message:\nWhat are fractions?"
-    ]
+
+    assert body["mode"] == "solve" and body["learn_instead"] is True
+    (turn,) = body["turns"]
+    assert turn["reply"]["flags"]["learn_instead"] is True and "Learn" in turn["reply"]["message"]
+    assert (body["attempts_left"], body["can_request_solution"]) == (0, False)
+    for action in ({"type": "hint"}, {"type": "answer", "text": "3"}, {"type": "solution"}):
+        assert client.post(f"/sessions/{body['id']}/actions", json=action).status_code == 409
+
+    r = client.post(f"/sessions/{body['id']}/learn")  # the switch carries the question over
+    assert r.status_code == 201, r.text
+    learn = r.json()
+    assert learn["mode"] == "learn" and learn["question"] == "What are fractions?"
+    assert learn["from_session_id"] == body["id"] and learn["turns"][0]["step"] == "learn"
+
+
+def test_learn_instead_only_counts_on_the_nudge(client_for):
+    provider = ScriptedProvider()
+    client = client_for(provider)
+    provider.complete = lambda system, user: reply(  # every step claims it, only nudge counts
+        step="hint", flags={"learn_instead": True}
+    )
+    learn = client.post("/sessions", json={"question": "What is a ratio?", "mode": "learn"}).json()
+    assert learn["turns"][0]["reply"]["flags"]["learn_instead"] is False
+    assert learn["learn_instead"] is False
 
 
 def test_learn_chat_takes_messages_and_not_ladder_actions(client_for):
     client = client_for(MockProvider({}))
-    sid = client.post("/sessions", json={"question": "What is a ratio?"}).json()["id"]
+    sid = client.post("/sessions", json={"question": "What is a ratio?", "mode": "learn"}).json()[
+        "id"
+    ]
 
     for action in ({"type": "hint"}, {"type": "solution"}, {"type": "answer", "text": "3"}):
         r = client.post(f"/sessions/{sid}/actions", json=action)
@@ -74,9 +97,10 @@ def test_learn_chat_takes_messages_and_not_ladder_actions(client_for):
 
 def test_learn_history_reaches_the_model(client_for):
     provider = ScriptedProvider()
-    provider.route_mode = "learn"
     client = client_for(provider)
-    sid = client.post("/sessions", json={"question": "What are fractions?"}).json()["id"]
+    sid = client.post(
+        "/sessions", json={"question": "What are fractions?", "mode": "learn"}
+    ).json()["id"]
     _say(client, sid, "Why do we need them?")
 
     system, user = provider.calls[-1]
@@ -88,7 +112,7 @@ def test_learn_history_reaches_the_model(client_for):
 
 def test_a_check_question_comes_about_every_third_reply(client_for):
     client = client_for(MockProvider({}))
-    first = client.post("/sessions", json={"question": "What are angles?"}).json()
+    first = client.post("/sessions", json={"question": "What are angles?", "mode": "learn"}).json()
     sid = first["id"]
     checks = [first["turns"][0]["reply"]["check_question"]]
     for i in range(5):
@@ -100,9 +124,11 @@ def test_a_check_question_comes_about_every_third_reply(client_for):
     assert [bool(c) for c in checks] == [False, False, True, False, False, True]
 
 
-def test_a_problem_typed_in_learn_is_handed_to_solve(client_for):
+def test_a_problem_typed_in_learn_is_explained_and_offered_to_solve(client_for):
     client = client_for(MockProvider({}))
-    learn = client.post("/sessions", json={"question": "What is algebra?"}).json()["id"]
+    learn = client.post("/sessions", json={"question": "What is algebra?", "mode": "learn"}).json()[
+        "id"
+    ]
 
     (turn,) = _say(client, learn, "Solve 2x + 3 = 11")["turns"]
     assert turn["reply"]["flags"]["homework_problem"] is True
@@ -118,8 +144,6 @@ def test_a_problem_typed_in_learn_is_handed_to_solve(client_for):
 
 class LeakyLearnProvider(ScriptedProvider):
     """A Learn reply that solves the pasted problem anyway, with a usable answer key for it."""
-
-    route_mode = "learn"
 
     def complete(self, system, user):
         if "Requested step: **answer_key**" in system:
@@ -140,7 +164,9 @@ class LeakyLearnProvider(ScriptedProvider):
 
 def test_the_guard_stops_learn_solving_a_pasted_problem(client_for):
     client = client_for(LeakyLearnProvider(), guard_hints=True)
-    sid = client.post("/sessions", json={"question": "What are percentages?"}).json()["id"]
+    sid = client.post(
+        "/sessions", json={"question": "What are percentages?", "mode": "learn"}
+    ).json()["id"]
 
     (turn,) = _say(client, sid, "What is 15% of 240?")["turns"]
     assert turn["reply"]["message"] == LEARN_REDIRECT
@@ -150,9 +176,10 @@ def test_the_guard_stops_learn_solving_a_pasted_problem(client_for):
 
 def test_a_homework_flag_without_a_problem_is_dropped(client_for):
     provider = ScriptedProvider()
-    provider.route_mode = "learn"
     client = client_for(provider)
-    sid = client.post("/sessions", json={"question": "What are fractions?"}).json()["id"]
+    sid = client.post(
+        "/sessions", json={"question": "What are fractions?", "mode": "learn"}
+    ).json()["id"]
     provider.complete = lambda system, user: reply(  # flagged, but nothing to send to Solve
         step="learn", flags={"homework_problem": True}, problem="  "
     )
@@ -162,7 +189,9 @@ def test_a_homework_flag_without_a_problem_is_dropped(client_for):
 
 def test_practice_turns_a_learn_chat_into_a_solve_problem(client_for):
     client = client_for(MockProvider({}))
-    learn = client.post("/sessions", json={"question": "What are equations?"}).json()["id"]
+    learn = client.post(
+        "/sessions", json={"question": "What are equations?", "mode": "learn"}
+    ).json()["id"]
 
     r = client.post(f"/sessions/{learn}/practice")
 
@@ -191,7 +220,9 @@ def test_learn_from_a_solve_question_explains_its_topic(client_for):
 
 def test_spin_offs_are_only_from_your_own_sessions(client_for):
     client = client_for(MockProvider({}))
-    theirs = client.post("/sessions", json={"question": "What is pi?"}).json()["id"]
+    theirs = client.post("/sessions", json={"question": "What is pi?", "mode": "learn"}).json()[
+        "id"
+    ]
     client.headers.update(sign_in_new_student(client))
 
     assert client.post(f"/sessions/{theirs}/practice").status_code == 404
@@ -202,5 +233,6 @@ def test_spin_offs_are_only_from_your_own_sessions(client_for):
 
 def test_spin_offs_count_towards_the_daily_limit(client_for):
     client = client_for(MockProvider({}), daily_question_limit=1)
-    learn = client.post("/sessions", json={"question": "What are primes?"}).json()["id"]
+    learn = client.post("/sessions", json={"question": "What are primes?", "mode": "learn"})
+    learn = learn.json()["id"]
     assert client.post(f"/sessions/{learn}/practice").status_code == 429

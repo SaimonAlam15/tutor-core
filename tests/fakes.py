@@ -8,24 +8,9 @@ from tutor_core.prompts import load_policy
 from tutor_core.providers import Provider
 
 POLICY = load_policy()
-ROUTE_STEP = "Requested step: **route**"
 
 
-class RoutingFake(Provider):
-    """Answers the Learn/Solve route call (tutor_core/route.py) with `route_mode` and keeps it
-    out of `calls`, so tests of the tutor's replies see only those. `routes` lists the
-    messages that were routed."""
-
-    route_mode = "solve"
-
-    def _route(self, system: str, user: str) -> str | None:
-        if ROUTE_STEP not in system:
-            return None
-        self.__dict__.setdefault("routes", []).append(user)
-        return json.dumps({"mode": self.route_mode})
-
-
-class FixedProvider(RoutingFake):
+class FixedProvider(Provider):
     """Returns the same raw text every time, or raises."""
 
     def __init__(self, raw: str = "", error: Exception | None = None):
@@ -33,8 +18,6 @@ class FixedProvider(RoutingFake):
         self.calls: list[tuple[str, str]] = []
 
     def complete(self, system: str, user: str) -> str:
-        if (routed := self._route(system, user)) is not None:
-            return routed
         self.calls.append((system, user))
         if self.error:
             raise self.error
@@ -59,7 +42,7 @@ def reply(**overrides) -> str:
     return json.dumps({**out, **overrides})
 
 
-class ScriptedProvider(RoutingFake):
+class ScriptedProvider(Provider):
     """Replies with the requested step. check_feedback replies take their answer_verdict from
     `verdicts` in order, so a test can script a student's right and wrong answers."""
 
@@ -68,8 +51,6 @@ class ScriptedProvider(RoutingFake):
         self.calls: list[tuple[str, str]] = []
 
     def complete(self, system: str, user: str) -> str:
-        if (routed := self._route(system, user)) is not None:
-            return routed
         self.calls.append((system, user))
         step = re.search(r"Requested step: \*\*(\w+)\*\*", system).group(1)
         extra = {"answer_verdict": self.verdicts.pop(0)} if step == "check_feedback" else {}
@@ -85,7 +66,7 @@ def make_tutor(provider: Provider) -> Tutor:
     return Tutor(provider=provider, policy=POLICY, provider_name="mock", model=None)
 
 
-class SequenceProvider(RoutingFake):
+class SequenceProvider(Provider):
     """Returns the given raw replies in order (the last one repeats)."""
 
     def __init__(self, *raws: str):
@@ -93,7 +74,5 @@ class SequenceProvider(RoutingFake):
         self.calls: list[tuple[str, str]] = []
 
     def complete(self, system: str, user: str) -> str:
-        if (routed := self._route(system, user)) is not None:
-            return routed
         self.calls.append((system, user))
         return self.raws.pop(0) if len(self.raws) > 1 else self.raws[0]

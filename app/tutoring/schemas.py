@@ -49,6 +49,9 @@ class Flags(BaseModel):
     # learn step: the student's message holds a specific problem, which the tutor doesn't solve
     # in Learn; the app offers to work through it in Solve (see "Learn mode" in the policy)
     homework_problem: bool = False
+    # nudge step: the student sent a topic to learn about, not a problem, to Solve; the tutor
+    # says Learn mode fits it and the app offers to switch (see the nudge step in the policy)
+    learn_instead: bool = False
 
 
 class Verification(BaseModel):

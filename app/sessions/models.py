@@ -67,6 +67,9 @@ class QuestionSession(Base):
     hints_given: Mapped[int] = mapped_column(default=0)
     # the tutor said the question needs maths from a later grade (flags.above_level on any turn)
     above_level: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # sent to Solve but not a problem: the tutor pointed to Learn (flags.learn_instead on the
+    # first turn). The ladder is closed for it, and reports don't count it as a problem
+    learn_instead: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # the question was read from a photo, then checked by the student (the photo isn't kept)
     from_photo: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # hidden answer key for the leak guard; never returned by the API

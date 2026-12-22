@@ -1,4 +1,4 @@
-"""question_sessions: mode (solve|learn) and from_session_id
+"""question_sessions: mode (solve|learn), from_session_id and learn_instead
 
 Revision ID: 6c1d4e8a2b90
 Revises: 9d4e1b7c2a60
@@ -38,6 +38,10 @@ def upgrade() -> None:
         ),
     )
     op.add_column("question_sessions", sa.Column("from_session_id", sa.Uuid(), nullable=True))
+    op.add_column(
+        "question_sessions",
+        sa.Column("learn_instead", sa.Boolean(), server_default=sa.text("false"), nullable=False),
+    )
     op.create_foreign_key(
         "question_sessions_from_session_id_fkey",
         "question_sessions",
@@ -53,5 +57,6 @@ def downgrade() -> None:
     op.drop_constraint(
         "question_sessions_from_session_id_fkey", "question_sessions", type_="foreignkey"
     )
+    op.drop_column("question_sessions", "learn_instead")
     op.drop_column("question_sessions", "from_session_id")
     op.drop_column("question_sessions", "mode")  # drops its CHECK too

@@ -27,10 +27,10 @@ assert f"Requested step: **{PURPOSE}**" in READ_PHOTO_SYSTEM  # the usage label 
 
 MESSAGES = {
     "ok": "Here's what I read. Fix anything I got wrong, then ask the tutor.",
-    # kind "topic": a page that explains a topic, so the tutor will teach it (Learn)
+    # kind "topic": a page that explains a topic, for Learn mode (the app offers the switch)
     "topic": (
-        "This page explains a topic, so the tutor will teach it. Change the line to ask about "
-        "something specific if you like."
+        "This page explains a topic rather than asking a question, so Learn mode fits it best: "
+        "the tutor will teach it. Change the line to ask about something specific if you like."
     ),
     "no_question": (
         "I couldn't find a maths question or topic in that photo. Take a photo of the "

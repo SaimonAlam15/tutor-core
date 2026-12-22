@@ -9,8 +9,11 @@ from .base import Completion, Image, Provider
 NOT_AN_ATTEMPT = {"", "idk", "i don't know", "dont know", "?", "no idea"}
 # topics the mock treats as beyond grade 8 (the real model judges from the curriculum)
 LATER_TOPICS = re.compile(r"position vector|differentiat|dy/dx|integrat", re.I)
-# the mock's Learn/Solve guess: digits or an equation sign mean a specific problem
+# the mock's guess at a specific problem: digits or an equation sign
 A_PROBLEM = re.compile(r"\d|=")
+TOPIC_ASK = re.compile(
+    r"\b(what (is|are)|why (is|are|do|does|can)|explain|teach me|tell me about)\b", re.I
+)
 
 
 class MockProvider(Provider):
@@ -29,9 +32,6 @@ class MockProvider(Provider):
         if step == "second_solve":  # independent re-solve used by tutor_core.verify
             item = self.answers.get(qid, {})
             return json.dumps({"final_answer": item.get("answer"), "kind": item.get("kind")})
-        if step == "route":  # Learn or Solve (tutor_core.route)
-            text = user.split("Student's message:", 1)[-1]
-            return json.dumps({"mode": "solve" if A_PROBLEM.search(text) else "learn"})
         if step == "answer_key":  # hidden key for the leak guard (tutor_core.guard)
             item = self.answers.get(qid, {})
             return json.dumps(
@@ -63,6 +63,12 @@ class MockProvider(Provider):
             out["message"] += " সহজ করে বলি: দুই ছোট বাহুর বর্গের যোগফল = অতিভুজের বর্গ।"
         if qid and step == "hint" and qid == "m6-03" and "gave away the final answer" not in user:
             out["message"] = "15% of 240 is 36, so..."  # deliberate leak (fixed when asked to)
+        if step == "nudge" and TOPIC_ASK.search(user) and not A_PROBLEM.search(user):
+            out["message"] = (
+                "Solve is for working through a specific problem, and this sounds like a topic "
+                "to learn about. Learn mode is the place for that: tap the button below."
+            )
+            out["flags"]["learn_instead"] = True
         if step == "learn":
             latest = user.rsplit("Student now says:", 1)[-1].split("(For the tutor:")[0]
             problem = A_PROBLEM.search(latest) and "Your last explanation" not in latest
