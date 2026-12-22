@@ -188,7 +188,10 @@ export function SessionPage() {
       </div>
       <ModeSwitch session={session} busy={busy} onSwitch={switchMode} />
       <section className="panel question">
-        <span className="who">{learn ? "You asked" : "Your question"}</span>
+        <span className="who">
+          {learn ? "You asked" : "Your question"}
+          {session.from_photo && " (from your photo)"}
+        </span>
         <MathText text={session.question} />
       </section>
 

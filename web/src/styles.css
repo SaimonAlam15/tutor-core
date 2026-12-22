@@ -144,3 +144,17 @@ a.button.primary { background: var(--blue); color: #fff; }
 .mode-switch .segmented button.active:disabled { opacity: 1; cursor: default; }
 .mode-switch p { margin: 6px 0 0; }
 .handoff { display: flex; justify-content: flex-start; margin: 4px 0 12px; }
+
+/* --- photo of a question (home ask box) --- */
+.photo-picker { margin: 8px 0; }
+.photo-picker .row { align-items: center; justify-content: flex-start; }
+label.photo-button {
+  display: inline-flex; align-items: center; margin: 0; padding: 10px 16px; min-height: 44px;
+  border: 1px solid var(--blue); border-radius: 8px; background: #fff; color: var(--blue); cursor: pointer;
+}
+label.photo-button.disabled { opacity: 0.5; cursor: default; }
+.ask .photo-picker button.link { width: auto; margin: 0; color: var(--blue); }
+.photo-preview { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.photo-preview img { max-height: 120px; max-width: 50%; border-radius: 8px; border: 1px solid var(--border); }
+.photo-read { margin-top: 8px; }
+.photo-read .math-text { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 6px; }

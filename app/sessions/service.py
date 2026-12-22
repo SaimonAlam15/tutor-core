@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -26,6 +27,9 @@ from .ladder import LadderRules, can_request_solution, follow_up_after_wrong_ans
 from .models import QuestionSession, SafetyFlag, SessionMode, SessionTurn
 from .schemas import ActionRequest, SessionDetail, SessionSummary, StartSessionRequest, TurnView
 
+if TYPE_CHECKING:
+    from ..usage.models import LLMCall
+
 
 class SessionNotFound(Exception):
     pass
@@ -33,6 +37,10 @@ class SessionNotFound(Exception):
 
 class ActionNotAllowed(Exception):
     """The ladder doesn't allow this action now. The message is safe to show the client."""
+
+
+class PhotoReadNotFound(Exception):
+    """photo_read_id isn't this student's unused photo reading. Safe to show the client."""
 
 
 class DailyLimitReached(Exception):
@@ -61,14 +69,24 @@ def check_daily_limit(db: Session, student: Student, limit: int, timezone: str) 
 def start_session(
     db: Session, tutor: Tutor, student: Student, data: StartSessionRequest
 ) -> QuestionSession:
-    """Raises SessionNotFound if from_session_id isn't one of the student's sessions."""
+    """Raises SessionNotFound if from_session_id isn't one of the student's sessions, and
+    PhotoReadNotFound if photo_read_id isn't this student's unused photo reading."""
     source = get_session(db, data.from_session_id, student) if data.from_session_id else None
+    photo_read = None
+    if data.photo_read_id is not None:
+        photo_read = UsageRepository(db).unclaimed_call(
+            data.photo_read_id, student_id=student.id, purpose="read_photo"
+        )
+        if photo_read is None:
+            raise PhotoReadNotFound("That photo has already been used. Please send it again.")
     tutor = tutor.with_meter(UsageMeter())
-    # the route call's usage is saved with the first turn
+    # the route call's usage is saved with the first turn. A photo is of a problem: Solve.
     mode = SessionMode.SOLVE
-    if data.mode == "auto":
+    if data.mode == "auto" and photo_read is None:
         mode = SessionMode(tutor.route(data.question, grade=student.grade).mode)
-    return _start(db, tutor, student, data.question, data.subject, mode, source)
+    return _start(
+        db, tutor, student, data.question, data.subject, mode, source, photo_read=photo_read
+    )
 
 
 def start_practice(
@@ -142,6 +160,7 @@ def _start(
     source: QuestionSession | None,
     *,
     first: str | None = None,
+    photo_read: LLMCall | None = None,
 ) -> QuestionSession:
     """tutor must already have a meter. first: the model's message for the opening Learn reply,
     if it isn't just the question."""
@@ -160,8 +179,11 @@ def _start(
         attempts_used=0,
         hints_given=0,
         from_session_id=source.id if source else None,
+        from_photo=photo_read is not None,
     )
     db.add(qs)
+    if photo_read is not None:
+        photo_read.session_id = qs.id  # so the read counts in this question's cost
     key = None
     try:
         if mode == SessionMode.LEARN:
@@ -528,6 +550,7 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
         else 0,
         hints_given=qs.hints_given,
         above_level=qs.above_level,
+        from_photo=qs.from_photo,
         can_request_solution=solve
         and qs.status == "open"
         and can_request_solution(rules, qs.attempts_used, qs.hints_given),

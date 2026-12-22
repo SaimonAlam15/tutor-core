@@ -31,6 +31,7 @@ export interface FlagSummary {
   student: FlagStudent | null;
   session_id: string;
   question: string;
+  from_photo?: boolean;
   student_input: string | null;
   tutor_message: string;
   reviewed_at: string | null;
@@ -111,6 +112,7 @@ export interface SessionSummary {
   attempts_left: number;
   hints_given: number;
   above_level?: boolean;
+  from_photo?: boolean; // the question was read from a photo
   can_request_solution: boolean;
   from_session_id?: string | null; // the session this one was started from
   created_at: string;
