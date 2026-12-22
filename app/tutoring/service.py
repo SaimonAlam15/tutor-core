@@ -11,7 +11,6 @@ from pydantic import ValidationError
 
 from tutor_core.guard import AnswerKey, find_leak, make_answer_key
 from tutor_core.providers import Provider
-from tutor_core.route import Route, route_message
 from tutor_core.tutor import tutor_turn
 from tutor_core.usage import UsageMeter, metered
 from tutor_core.verify import verify_solution
@@ -60,8 +59,8 @@ SAFE_FALLBACK = {
     ),
 }
 LEARN_REDIRECT = (
-    "That's a specific problem, so let's work through it together step by step. That way you'll "
-    "really get the hang of it. Tap **Solve it step by step** below."
+    "That's a specific problem. Learn mode explains ideas, and Solve mode is where we work "
+    "through a problem like this together, step by step. Tap **Solve it step by step** below."
 )
 RECHECK = (
     "\n\n(An independent check of your previous solution to this question disagreed with "
@@ -148,10 +147,6 @@ class Tutor:
                 )
                 latency = round(latency + extra, 2)
         return TurnResult(reply=reply, latency_s=latency, guard=guard)
-
-    def route(self, message: str, *, grade: int) -> Route:
-        """Learn or Solve for a session's opening message; never raises (falls back to solve)."""
-        return route_message(self.provider, message, grade=grade)
 
     def make_answer_key(self, question: str) -> AnswerKey:
         """Hidden key for the leak guard; never raises (an unusable key just skips the guard)."""
@@ -254,6 +249,8 @@ class Tutor:
             reply.checkable = None
         if step != "check_feedback":
             reply.answer_verdict = None
+        if step != "nudge":
+            reply.flags.learn_instead = False
         if step != "learn":
             reply.problem = None
             reply.flags.homework_problem = False

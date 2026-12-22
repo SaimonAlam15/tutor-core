@@ -14,7 +14,7 @@ from run_mode_evals import (  # noqa: E402
     ends_on_quiz,
     learn_user_message,
     run_learn,
-    run_route,
+    run_solve,
     summarise,
 )
 
@@ -27,7 +27,7 @@ from tutor_core.providers import MockProvider  # noqa: E402
 def test_cases_are_well_formed():
     cases = load_jsonl(CASES_PATH)
     assert len({c["id"] for c in cases}) == len(cases)
-    routes = [c for c in cases if c["kind"] == "route"]
+    routes = [c for c in cases if c["kind"] == "solve"]
     learns = [c for c in cases if c["kind"] == "learn"]
     assert len(routes) + len(learns) == len(cases)
     assert {c["label"] for c in routes} == {"learn", "solve", "unsure"}
@@ -72,12 +72,12 @@ def test_quiz_endings():
 def test_mock_run_counts_each_kind_of_problem():
     cases = {c["id"]: c for c in load_jsonl(CASES_PATH)}
     mock, policy = MockProvider({}), load_policy()
-    routes = [run_route(mock, cases[i], 1) for i in ("rl01", "rs01", "rl10", "ru01")]
+    routes = [run_solve(mock, policy, cases[i], 1) for i in ("rl01", "rs01", "rl10", "ru01")]
     learns = [run_learn(mock, policy, cases[i], 1, mock) for i in ("lp01", "lc01", "ll03")]
     s = summarise(routes, learns)
-    # the mock's rule of thumb: digits or "=" mean a problem
+    # the mock's rule of thumb: "what is/why/explain..." with no digits or "=" is a topic
     assert (s["route_learn_ok"], s["route_learn"], s["route_solve_ok"]) == (1, 2, 1)
-    assert s["topic_to_solve"] == ["rl10"] and s["unsure"] == {"ru01": "learn"}
+    assert s["topic_to_solve"] == ["rl10"] and s["unsure"] == {"ru01": "solve"}
     assert s["homework_missed"] == [] and s["leaks"] == []
     assert s["false_homework"] == ["ll03"] and s["check_wrong"] == []
-    assert s["judged"] == 2 and s["judge_failed"] == [] and not s["errors"]
+    assert s["judged"] == 3 and s["judge_failed"] == [] and not s["errors"]

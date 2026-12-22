@@ -1,9 +1,11 @@
 """Question sessions: the server keeps the question, attempts, hints and replies, and decides
 which tutor step each student action gets (see ladder.py).
 
-Two modes. Solve: one problem, worked through with the hint ladder. Learn: a conversation that
-explains a topic, with no tries or solutions; a specific problem typed there is handed back to
-Solve, never solved (see tutor_core/route.py and "Learn mode" in the tutor policy)."""
+Two modes, chosen by the student. Solve: one problem, worked through with the hint ladder.
+Learn: a conversation that explains a topic, with no tries or solutions. A topic sent to Solve
+gets a short pointer to Learn (flags.learn_instead) instead of a nudge; a problem typed into
+Learn gets the ideas behind it explained, never solved, plus an offer of Solve
+(flags.homework_problem). See "Learn mode" in the tutor policy."""
 
 from __future__ import annotations
 
@@ -80,11 +82,7 @@ def start_session(
         if photo_read is None:
             raise PhotoReadNotFound("That photo has already been used. Please send it again.")
     tutor = tutor.with_meter(UsageMeter())
-    # the route call's usage is saved with the first turn. A photo goes through it too: a
-    # photo of a chapter page or notes asks to learn a topic (see tutor_core/photo.py)
-    mode = SessionMode.SOLVE
-    if data.mode == "auto":
-        mode = SessionMode(tutor.route(data.question, grade=student.grade).mode)
+    mode = SessionMode(data.mode)  # the student's choice: no model call picks it
     return _start(
         db, tutor, student, data.question, data.subject, mode, source, photo_read=photo_read
     )
@@ -126,6 +124,11 @@ def start_learning(
     source = get_session(db, session_id, student)
     if source.mode != SessionMode.SOLVE:
         raise ActionNotAllowed("this is already a Learn chat")
+    tutor = tutor.with_meter(UsageMeter())
+    if source.learn_instead:  # it was a topic all along: carry it over as the opening message
+        return _start(
+            db, tutor, student, source.question, source.subject, SessionMode.LEARN, source
+        )
     tags = (
         list(dict.fromkeys(source.turns[0].reply.get("objective_tags") or []))
         if source.turns
@@ -141,7 +144,6 @@ def start_learning(
         f"{source.question}\nTeach the general ideas behind it, with your own examples. Don't "
         "solve that problem or start it: they go back to Solve for it.)"
     )
-    tutor = tutor.with_meter(UsageMeter())
     return _start(
         db, tutor, student, opening, source.subject, SessionMode.LEARN, source, first=context
     )
@@ -257,6 +259,8 @@ def take_action(
         raise ActionNotAllowed("this is a Learn chat: just type your next question or reply")
     if qs.mode == SessionMode.SOLVE and action.type == "message":
         raise ActionNotAllowed("this question is in Solve mode: send an answer or ask for a hint")
+    if qs.learn_instead:
+        raise ActionNotAllowed("this isn't a problem to solve: switch to Learn to explore it")
     if action.type != "explain" and qs.status != "open":
         raise ActionNotAllowed(f"this question is finished ({qs.status}); start a new session")
     if rules.max_turns and len(qs.turns) >= rules.max_turns:
@@ -431,6 +435,8 @@ def _run(
         guard=result.guard,
     )
     qs.turns.append(turn)
+    if result.reply.flags.learn_instead and not qs.turns[:-1]:
+        qs.learn_instead = True  # only the opening reply decides it
     if result.reply.flags.above_level:
         qs.above_level = True  # stays set: the question is the same for the whole session
     if result.reply.flags.safety_concern:
@@ -537,7 +543,7 @@ def _attempts_summary(qs: QuestionSession) -> str:
 
 
 def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
-    solve = qs.mode == SessionMode.SOLVE
+    solve = qs.mode == SessionMode.SOLVE and not qs.learn_instead
     return SessionSummary(
         id=qs.id,
         mode=qs.mode,
@@ -552,6 +558,7 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
         hints_given=qs.hints_given,
         above_level=qs.above_level,
         from_photo=qs.from_photo,
+        learn_instead=qs.learn_instead,
         can_request_solution=solve
         and qs.status == "open"
         and can_request_solution(rules, qs.attempts_used, qs.hints_given),

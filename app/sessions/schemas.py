@@ -16,14 +16,14 @@ ActionType = Literal["hint", "answer", "solution", "explain", "message"]
 class StartSessionRequest(BaseModel):
     """Grade, language and interests come from the signed-in student's profile.
 
-    mode "auto" lets the tutor choose: a specific problem goes to Solve (the hint ladder), a
-    wish to understand a topic goes to Learn. "solve" skips that choice, e.g. for the
-    "Solve it step by step" button under a problem pasted into a Learn chat.
+    mode: the student's choice. Solve works through a specific problem with the hint ladder;
+    Learn explains a topic. The tutor points out a mismatch (a topic sent to Solve, a problem
+    sent to Learn) and the app offers the other mode, but never switches by itself.
     from_session_id: the student's own session this one was started from, if any."""
 
     question: str = Field(min_length=1, max_length=4000)
     subject: Subject = "maths"
-    mode: Literal["auto", "solve"] = "auto"
+    mode: Mode = "solve"
     from_session_id: uuid.UUID | None = None
     # from POST /photos/read when the question came from a photo (the text may be edited)
     photo_read_id: int | None = None
@@ -67,6 +67,8 @@ class SessionSummary(BaseModel):
     hints_given: int
     above_level: bool = False  # the question needs maths from a later grade
     from_photo: bool = False  # the question was read from a photo
+    # sent to Solve but it's a topic, not a problem: the tutor pointed to Learn, ladder closed
+    learn_instead: bool = False
     can_request_solution: bool
     from_session_id: uuid.UUID | None = None
     created_at: datetime

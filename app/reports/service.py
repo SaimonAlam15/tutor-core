@@ -59,7 +59,8 @@ class ReportService:
         everything = self.reports.sessions_since(student.id, since)
         tags = self.reports.opening_tags([qs.id for qs in everything])
         # the problem counts are about Solve sessions; Learn chats are counted as topics explored
-        rows = [qs for qs in everything if qs.mode == SessionMode.SOLVE]
+        # (a topic sent to Solve, which the tutor pointed to Learn, isn't a problem either)
+        rows = [qs for qs in everything if qs.mode == SessionMode.SOLVE and not qs.learn_instead]
         learned = [qs for qs in everything if qs.mode == SessionMode.LEARN]
 
         topic_sessions: Counter[str] = Counter()
@@ -71,6 +72,8 @@ class ReportService:
                 beyond_topics[tag] += qs.above_level
                 if qs.mode == SessionMode.LEARN:
                     explored[tag] += 1
+                    continue
+                if qs.learn_instead:
                     continue
                 topic_sessions[tag] += 1
                 topic_solved[tag] += qs.status == "solved"

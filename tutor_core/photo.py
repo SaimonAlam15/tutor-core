@@ -10,7 +10,8 @@ rather than a page, or something inappropriate for a children's study app.
 
 A page that explains a topic instead of asking a question (a chapter's first page, textbook
 theory, notes) is usable too: the student wants to learn that topic. The reading is then a
-short "Can you teach me about ...?" line, which the Learn/Solve route call sends to Learn.
+short "Can you teach me about ...?" line for Learn mode. In Solve mode the tutor points it to
+Learn instead (flags.learn_instead), and the app says so before it is even sent.
 """
 
 from __future__ import annotations
