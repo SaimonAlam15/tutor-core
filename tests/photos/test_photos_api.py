@@ -194,6 +194,22 @@ def test_a_session_started_from_a_photo_is_marked_and_owns_the_read(db_factory):
     assert again.status_code == 409
 
 
+def test_a_chapter_page_starts_a_learn_chat(db_factory):
+    provider = VisionProvider(contains="topic", question="", topic="Fractions")
+    provider.route_mode = "learn"  # what the route call makes of "Can you teach me about ...?"
+    client = student_client(db_factory, provider)
+    read = client.post("/photos/read", json={"image": b64(JPEG)}).json()
+    assert (read["status"], read["kind"]) == ("ok", "topic")
+    assert read["text"] == "Can you teach me about Fractions?" and "teach it" in read["message"]
+
+    r = client.post(
+        "/sessions", json={"question": read["text"], "photo_read_id": read["photo_read_id"]}
+    )
+    assert r.status_code == 201, r.text
+    assert (r.json()["mode"], r.json()["from_photo"]) == ("learn", True)
+    assert provider.routes == ["Student's message:\nCan you teach me about Fractions?"]
+
+
 def test_typed_questions_are_not_marked(db_factory):
     client = student_client(db_factory)
     r = client.post("/sessions", json={"question": "Solve 3x + 5 = 20"})

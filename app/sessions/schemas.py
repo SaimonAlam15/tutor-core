@@ -25,8 +25,7 @@ class StartSessionRequest(BaseModel):
     subject: Subject = "maths"
     mode: Literal["auto", "solve"] = "auto"
     from_session_id: uuid.UUID | None = None
-    # from POST /photos/read when the question came from a photo (the text may be edited).
-    # A photo of a question is a problem to solve, so it skips the Learn/Solve choice.
+    # from POST /photos/read when the question came from a photo (the text may be edited)
     photo_read_id: int | None = None
 
 

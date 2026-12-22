@@ -57,6 +57,21 @@ def test_unusable_photos(overrides, status):
     assert r.text == ""
 
 
+def test_a_page_that_explains_a_topic_asks_to_learn_it():
+    r = to_reading(
+        model_out(contains="topic", question="", topic="Fractions: equivalent fractions.")
+    )
+    assert (r.status, r.kind) == ("ok", "topic")
+    assert r.text == "Can you teach me about Fractions: equivalent fractions?"
+    # without a topic line there's nothing to learn from it
+    assert to_reading(model_out(contains="topic", question="", topic=" ")).status == "no_question"
+    # the student's own words still reach the tutor, before the ask
+    r = to_reading(
+        model_out(contains="topic", question="im scared", topic="Ratio", personal_message=True)
+    )
+    assert (r.text, r.personal_message) == ("im scared\nCan you teach me about Ratio?", True)
+
+
 def test_the_students_own_words_are_kept_even_without_a_question():
     # rule 7 can only see what reaches the tutor as text, so a note isn't dropped
     words = "i dont want to go home tonight"

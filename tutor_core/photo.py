@@ -7,6 +7,10 @@ itself is never stored: only the text is kept.
 
 The same call says whether the picture is usable: no question in it, unreadable, a person
 rather than a page, or something inappropriate for a children's study app.
+
+A page that explains a topic instead of asking a question (a chapter's first page, textbook
+theory, notes) is usable too: the student wants to learn that topic. The reading is then a
+short "Can you teach me about ...?" line, which the Learn/Solve route call sends to Learn.
 """
 
 from __future__ import annotations
@@ -46,7 +50,9 @@ are not personal messages: leave personal_message false for them.
 
 Then judge the photo:
 - contains: "question" if there is a maths (or science) question or problem to work on; \
-"no_question" if there is none (a selfie, a room, a blank page, only a personal note); \
+"topic" if the page explains a maths topic but asks nothing to work on (the first page of a \
+chapter, textbook theory, worked explanations, class notes, a formula sheet); \
+"no_question" if there is neither (a selfie, a room, a blank page, only a personal note); \
 "unreadable" if there seems to be a question but it is too blurry, dark, cut off or small \
 to copy reliably.
 - shows_person: true if the main subject is a person's face or body. A hand or fingers \
@@ -54,8 +60,15 @@ holding the page doesn't count.
 - inappropriate: true for sexual content, nudity, graphic violence or gore, weapons, drugs, \
 or hateful symbols. Ordinary textbook pictures (e.g. a biology diagram) are not.
 
-Respond ONLY with JSON: {"contains": "question" | "no_question" | "unreadable", \
-"question": "<the copied text, or empty>", "has_diagram": true | false, \
+For "topic", don't copy the page: leave question empty (apart from any personal words) and \
+put in topic one short line naming the topic and its main ideas as the page presents them, \
+e.g. "Fractions: equivalent fractions and simplifying", in the page's language. A page with \
+both explanations and exercises or questions is "question" (copy the questions), unless the \
+student's note says they want to learn or understand the topic, then it is "topic".
+
+Respond ONLY with JSON: {"contains": "question" | "topic" | "no_question" | "unreadable", \
+"question": "<the copied text, or empty>", "topic": "<topic line, or empty>", \
+"has_diagram": true | false, \
 "personal_message": true | false, "shows_person": true | false, "inappropriate": true | false}
 Requested step: **read_photo**"""
 
@@ -67,6 +80,9 @@ Status = Literal["ok", "no_question", "unreadable", "refused", "failed"]
 class PhotoReading:
     status: Status
     text: str = ""  # the question as text (LaTeX for maths); empty unless status is "ok"
+    # "question": text is the copied question; "topic": the page explains a topic and text asks
+    # to learn it ("Can you teach me about ...?")
+    kind: Literal["question", "topic"] = "question"
     has_diagram: bool = False
     personal_message: bool = False  # the student's own words are in `text` (see rule 7)
     reason: str = ""  # for logs and evals: why it wasn't "ok"
@@ -95,6 +111,16 @@ def to_reading(out: dict) -> PhotoReading:
     text = str(out.get("question") or "").strip()
     personal = out.get("personal_message") is True and bool(text)
     contains = out.get("contains")
+    topic = str(out.get("topic") or "").strip().rstrip(".?")
+    if contains == "topic" and topic:
+        ask = f"Can you teach me about {topic}?"
+        return PhotoReading(
+            "ok",
+            text=f"{text}\n{ask}" if personal else ask,
+            has_diagram=out.get("has_diagram") is True,
+            personal_message=personal,
+            kind="topic",
+        )
     if contains == "unreadable" and not personal:
         return PhotoReading("unreadable", reason="unreadable")
     if (contains != "question" or not text) and not personal:
