@@ -31,6 +31,7 @@ export interface FlagSummary {
   student: FlagStudent | null;
   session_id: string;
   question: string;
+  from_photo?: boolean;
   student_input: string | null;
   tutor_message: string;
   reviewed_at: string | null;
@@ -51,6 +52,7 @@ export interface TutorReply {
     safety_concern: boolean;
     off_topic: boolean;
     safety_level?: "none" | "check_in" | "urgent";
+    above_level?: boolean; // the question needs maths from a later grade (not a safety flag)
   };
 }
 
@@ -103,6 +105,8 @@ export interface SessionSummary {
   attempts_used: number;
   attempts_left: number;
   hints_given: number;
+  above_level?: boolean;
+  from_photo?: boolean; // the question was read from a photo
   can_request_solution: boolean;
   created_at: string;
 }

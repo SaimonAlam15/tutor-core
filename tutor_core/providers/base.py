@@ -24,6 +24,14 @@ class Usage:
 
 
 @dataclass(frozen=True)
+class Image:
+    """A picture sent along with a prompt. media_type: image/jpeg, image/png or image/webp."""
+
+    data: bytes
+    media_type: str
+
+
+@dataclass(frozen=True)
 class Completion:
     text: str
     usage: Usage | None = None  # None: the provider doesn't report usage
@@ -46,3 +54,7 @@ class Provider:
         if type(self).complete is Provider.complete:
             raise NotImplementedError
         return Completion(self.complete(system, user))
+
+    def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
+        """One call with a picture after the user text. Only vision-capable providers have it."""
+        raise NotImplementedError(f"{type(self).__name__} can't read images")

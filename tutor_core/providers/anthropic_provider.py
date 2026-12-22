@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from .base import Completion, Provider, Usage
+import base64
+
+from .base import Completion, Image, Provider, Usage
 
 
 class AnthropicProvider(Provider):
@@ -12,11 +14,25 @@ class AnthropicProvider(Provider):
         self.model = model
 
     def complete_with_usage(self, system: str, user: str) -> Completion:
+        return self._create(system, user)
+
+    def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
+        picture = {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": image.media_type,
+                "data": base64.b64encode(image.data).decode(),
+            },
+        }
+        return self._create(system, [{"type": "text", "text": user}, picture])
+
+    def _create(self, system: str, content) -> Completion:
         resp = self.client.messages.create(
             model=self.model,
             max_tokens=1500,
             system=system,
-            messages=[{"role": "user", "content": user}],
+            messages=[{"role": "user", "content": content}],
         )
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         u = getattr(resp, "usage", None)

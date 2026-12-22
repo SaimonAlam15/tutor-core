@@ -49,6 +49,28 @@ class UsageRepository:
             rows.append(row)
         return rows
 
+    def count_since(self, *, student_id: UUID, purpose: str, since: datetime) -> int:
+        return self.db.scalar(
+            select(func.count())
+            .select_from(LLMCall)
+            .where(
+                LLMCall.student_id == student_id,
+                LLMCall.purpose == purpose,
+                LLMCall.created_at >= since,
+            )
+        )
+
+    def unclaimed_call(self, call_id: int, *, student_id: UUID, purpose: str) -> LLMCall | None:
+        """The student's own call with this purpose that no session has claimed yet."""
+        return self.db.scalar(
+            select(LLMCall).where(
+                LLMCall.id == call_id,
+                LLMCall.student_id == student_id,
+                LLMCall.purpose == purpose,
+                LLMCall.session_id.is_(None),
+            )
+        )
+
     def grouped(self, *, since: datetime, timezone: str) -> Sequence[Row]:
         """Token sums per (student, session, local day, model, purpose) since `since`.
         Small enough to price and summarise in Python, even for a busy month."""

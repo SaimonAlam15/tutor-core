@@ -30,7 +30,10 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
     "",
     response_model=SessionDetail,
     status_code=status.HTTP_201_CREATED,
-    responses={429: {"description": "Daily question limit reached"}},
+    responses={
+        409: {"description": "photo_read_id is not this student's unused photo reading"},
+        429: {"description": "Daily question limit reached"},
+    },
 )
 def start(
     data: StartSessionRequest,
@@ -49,6 +52,8 @@ def start(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
     try:
         qs = service.start_session(db, tutor, student, data)
+    except service.PhotoReadNotFound as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except TutorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return service.to_detail(qs, rules)

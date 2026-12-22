@@ -34,7 +34,8 @@ class LLMCall(Base):
         ForeignKey("session_turns.id", ondelete="SET NULL"), index=True
     )
     # what the call was for: nudge | hint | check_feedback | solution | explain_my_way |
-    # answer_key (leak guard) | second_solve (solution check) | other
+    # answer_key (leak guard) | second_solve (solution check) | read_photo (photo of a
+    # question read into text, linked to its session once one starts) | other
     purpose: Mapped[str] = mapped_column(String(32))
     provider: Mapped[str] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(100))

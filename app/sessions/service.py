@@ -30,6 +30,10 @@ class ActionNotAllowed(Exception):
     """The ladder doesn't allow this action now. The message is safe to show the client."""
 
 
+class PhotoReadNotFound(Exception):
+    """photo_read_id isn't this student's unused photo reading. Safe to show the client."""
+
+
 class DailyLimitReached(Exception):
     """The student has started DAILY_QUESTION_LIMIT questions today. Safe to show the client."""
 
@@ -56,6 +60,13 @@ def check_daily_limit(db: Session, student: Student, limit: int, timezone: str) 
 def start_session(
     db: Session, tutor: Tutor, student: Student, data: StartSessionRequest
 ) -> QuestionSession:
+    photo_read = None
+    if data.photo_read_id is not None:
+        photo_read = UsageRepository(db).unclaimed_call(
+            data.photo_read_id, student_id=student.id, purpose="read_photo"
+        )
+        if photo_read is None:
+            raise PhotoReadNotFound("That photo has already been used. Please send it again.")
     # a copy of the profile, so old sessions keep the grade they were asked at
     qs = QuestionSession(
         id=uuid.uuid4(),  # set now, so usage rows can point at it before the first flush
@@ -69,8 +80,11 @@ def start_session(
         status="open",
         attempts_used=0,
         hints_given=0,
+        from_photo=photo_read is not None,
     )
     db.add(qs)
+    if photo_read is not None:
+        photo_read.session_id = qs.id  # so the read counts in this question's cost
     tutor = tutor.with_meter(UsageMeter())
     key = None
     try:
@@ -376,6 +390,7 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
         attempts_left=max(0, rules.max_attempts - qs.attempts_used) if qs.status == "open" else 0,
         hints_given=qs.hints_given,
         above_level=qs.above_level,
+        from_photo=qs.from_photo,
         can_request_solution=qs.status == "open"
         and can_request_solution(rules, qs.attempts_used, qs.hints_given),
         created_at=qs.created_at,
