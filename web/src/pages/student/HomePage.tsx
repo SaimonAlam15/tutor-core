@@ -4,7 +4,18 @@ import { ApiError, api } from "../../api";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { formatTime } from "../../format";
 import { MathText } from "../../MathText";
-import type { SessionDetail, SessionStatus, SessionSummary } from "../../types";
+import type { SessionDetail, SessionMode, SessionStatus, SessionSummary } from "../../types";
+
+const MODE_KEY = "tutor.mode";
+
+/** The mode the student picked last time on this device; Solve for a new student. */
+function savedMode(): SessionMode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "learn" ? "learn" : "solve";
+  } catch {
+    return "solve";
+  }
+}
 
 export const STATUS_LABEL: Record<SessionStatus, string> = {
   open: "In progress",
@@ -21,6 +32,7 @@ export function SessionPill({ session }: { session: SessionSummary }) {
 export function HomePage() {
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
+  const [mode, setMode] = useState<SessionMode>(savedMode);
   // set while the box holds text read from a photo (the student may still edit it)
   const [photoReadId, setPhotoReadId] = useState<number | null>(null);
   const [hasDiagram, setHasDiagram] = useState(false);
@@ -47,9 +59,15 @@ export function HomePage() {
         body: JSON.stringify({
           question: question.trim(),
           subject: "maths",
+          mode,
           ...(photoReadId !== null ? { photo_read_id: photoReadId } : {}),
         }),
       });
+      try {
+        localStorage.setItem(MODE_KEY, mode);
+      } catch {
+        // private mode etc.: the choice just isn't remembered
+      }
       navigate(`/s/${session.id}`, { state: { session } });
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not reach the server.");
@@ -69,9 +87,28 @@ export function HomePage() {
     <>
       <form className="panel ask" onSubmit={start}>
         <h1>What do you want to work on?</h1>
+        <div className="segmented mode-pick" role="group" aria-label="Mode">
+          <button
+            type="button"
+            className={mode === "solve" ? "active" : ""}
+            aria-pressed={mode === "solve"}
+            onClick={() => setMode("solve")}
+          >
+            Solve a problem
+          </button>
+          <button
+            type="button"
+            className={mode === "learn" ? "active" : ""}
+            aria-pressed={mode === "learn"}
+            onClick={() => setMode("learn")}
+          >
+            Learn a topic
+          </button>
+        </div>
         <p className="small muted">
-          Ask a question to solve, or a topic you want to understand. The tutor picks{" "}
-          <strong>Solve</strong> or <strong>Learn</strong> for you.
+          {mode === "solve"
+            ? "Work through a specific question with hints, one step at a time."
+            : "Ask about any idea and the tutor explains it, with examples."}
         </p>
         <label className="sr-only" htmlFor="question">
           Your question
@@ -83,7 +120,9 @@ export function HomePage() {
           onKeyDown={onKeyDown}
           rows={4}
           maxLength={4000}
-          placeholder="e.g. Solve 3x + 5 = 20, or: What are fractions used for?"
+          placeholder={
+            mode === "solve" ? "e.g. Solve 3x + 5 = 20" : "e.g. What are fractions used for?"
+          }
           required
           aria-describedby="question-tip"
         />
@@ -112,8 +151,18 @@ export function HomePage() {
           <div className="photo-read">
             {photoTopic ? (
               <p className="notice" role="status">
-                <strong>This page explains a topic, so the tutor will teach it.</strong> Change the
-                line above to ask about something specific if you like.
+                <strong>This page explains a topic rather than asking a question.</strong>{" "}
+                {mode === "solve" ? (
+                  <>
+                    Solve is for specific problems, so Learn fits this better.{" "}
+                    <button type="button" className="link" onClick={() => setMode("learn")}>
+                      Switch to Learn a topic
+                    </button>
+                  </>
+                ) : (
+                  "The tutor will teach it. Change the line above to ask about something " +
+                  "specific if you like."
+                )}
               </p>
             ) : (
               <p className="notice" role="status">

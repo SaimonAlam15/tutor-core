@@ -171,7 +171,11 @@ describe("student home and tutor chat", () => {
 
     expect(await screen.findByText(/What could you do to both sides/)).toBeInTheDocument();
     expect(container.querySelector(".bubble.tutor .katex")).not.toBeNull();
-    expect(bodyOf("/sessions")).toEqual({ question: "Solve 3x + 5 = 20", subject: "maths" });
+    expect(bodyOf("/sessions")).toEqual({
+      question: "Solve 3x + 5 = 20",
+      subject: "maths",
+      mode: "solve",
+    });
     // only one request for the session: the new session came along with the navigation
     expect(calls.filter((c) => c.url === "/sessions/sess1")).toHaveLength(0);
     expect(screen.getByText("3 tries left")).toBeInTheDocument();
@@ -421,7 +425,7 @@ describe("learn mode", () => {
     turns: [turn(0, "start", null, reply("learn", "Fractions describe parts of a whole."))],
   };
 
-  it("asks without choosing a mode and shows Learn chats in the list", async () => {
+  it("asks in the mode the student picks, remembers it, and shows Learn chats", async () => {
     asStudent((url) => {
       if (url === "/sessions" && calls.at(-1)?.init?.method === "POST") return [201, learnSession];
       if (url === "/sessions") return [200, [{ ...learnSession, turns: undefined }]];
@@ -430,6 +434,16 @@ describe("learn mode", () => {
     renderAt("/");
     expect(await screen.findByText("Learn", { selector: ".pill" })).toHaveClass("learn");
     const user = userEvent.setup();
+    // Solve is the default for a new student
+    expect(screen.getByRole("button", { name: "Solve a problem" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Learn a topic" }));
+    expect(screen.getByLabelText("Your question")).toHaveAttribute(
+      "placeholder",
+      "e.g. What are fractions used for?",
+    );
     await user.type(screen.getByLabelText("Your question"), "What are fractions used for?");
     await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
 
@@ -437,9 +451,15 @@ describe("learn mode", () => {
     expect(bodyOf("/sessions")).toEqual({
       question: "What are fractions used for?",
       subject: "maths",
+      mode: "learn",
     });
+    expect(localStorage.getItem("tutor.mode")).toBe("learn"); // picked again next time
+    localStorage.clear();
     expect(screen.getByText("You asked")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Learn" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Learn a topic" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     // no ladder in Learn: no hints, tries or solution
     expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
     expect(screen.queryByText(/tries? left/)).toBeNull();
@@ -540,15 +560,58 @@ describe("learn mode", () => {
     });
     renderAt("/s/learn1");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Solve" }));
+    await user.click(await screen.findByRole("button", { name: "Solve a problem" }));
     expect(await screen.findByText("Solve 4x = 12")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Solve" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Solve a problem" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
-    await user.click(screen.getByRole("button", { name: "Learn" }));
+    await user.click(screen.getByRole("button", { name: "Learn a topic" }));
     expect(await screen.findByText("Can you teach me about ratio?")).toBeInTheDocument();
     expect(calls.filter((c) => c.init?.method === "POST" && c.url.startsWith("/sessions")).map((c) => c.url)).toEqual([
       "/sessions/learn1/practice",
       "/sessions/p1/learn",
     ]);
+  });
+
+  it("points a topic sent to Solve to Learn, and carries it over", async () => {
+    const topicInSolve = {
+      ...session,
+      id: "s9",
+      question: "What are fractions?",
+      learn_instead: true,
+      attempts_left: 0,
+      can_request_solution: false,
+      turns: [
+        turn(
+          0,
+          "start",
+          null,
+          reply("nudge", "Solve is for specific problems. Learn mode fits this better.", {
+            flags: { safety_concern: false, off_topic: false, learn_instead: true },
+          }),
+        ),
+      ],
+    };
+    const moved = { ...learnSession, id: "l9", question: "What are fractions?", from_session_id: "s9" };
+    asStudent((url) => {
+      if (url === "/sessions/s9") return [200, topicInSolve];
+      if (url === "/sessions/s9/learn") return [201, moved];
+      return [404, {}];
+    });
+    renderAt("/s/s9");
+    const user = userEvent.setup();
+    expect(await screen.findByText(/Learn mode fits this better/)).toBeInTheDocument();
+    // the ladder is closed: no answer box, hints or tries
+    expect(screen.queryByLabelText("Your answer")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
+    expect(screen.queryByText(/tries? left/)).toBeNull();
+    expect(screen.getByText(/Next time, pick/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Learn about this instead" }));
+    expect(await screen.findByText("Fractions describe parts of a whole.")).toBeInTheDocument();
+    expect(screen.getByText("You asked")).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/sessions/s9/learn" && c.init?.method === "POST")).toBe(true);
   });
 });

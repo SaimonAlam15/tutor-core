@@ -42,7 +42,7 @@ function ModeSwitch({
           onClick={onSwitch}
           title={learn ? "Try a practice problem on this topic" : undefined}
         >
-          Solve
+          Solve a problem
         </button>
         <button
           className={learn ? "active" : ""}
@@ -51,13 +51,13 @@ function ModeSwitch({
           onClick={onSwitch}
           title={learn ? undefined : "Learn the topic behind this question"}
         >
-          Learn
+          Learn a topic
         </button>
       </div>
       <p className="small muted">
         {learn
-          ? "Learn: ask anything about the topic. Tap Solve for a problem to try."
-          : "Solve: work it out with hints. Tap Learn to understand the topic first."}
+          ? "Learn: ask anything about the topic. Tap Solve a problem for one to try."
+          : "Solve: work it out with hints. Tap Learn a topic to understand it first."}
       </p>
     </div>
   );
@@ -143,7 +143,13 @@ export function SessionPage() {
   function switchMode() {
     if (session?.mode === "learn")
       startNew(`/sessions/${sessionId}/practice`, null, "Give me a problem to try.");
-    else startNew(`/sessions/${sessionId}/learn`, null, "Can you teach me the topic behind this?");
+    else
+      startNew(
+        `/sessions/${sessionId}/learn`,
+        null,
+        // a topic sent to Solve moves over as it is; a problem's topic gets explained
+        session?.learn_instead ? session.question : "Can you teach me the topic behind this?",
+      );
   }
 
   function solveProblem(problem: string) {
@@ -168,7 +174,9 @@ export function SessionPage() {
   if (!session) return <p className="muted">Loading…</p>;
 
   const learn = session.mode === "learn";
-  const open = session.status === "open";
+  // sent to Solve, but it's a topic: the tutor pointed to Learn and the ladder is closed
+  const redirected = !learn && !!session.learn_instead;
+  const open = session.status === "open" && !redirected;
   const busy = pending !== null;
   // a problem typed into a Learn chat isn't solved there: offer to work through it in Solve
   const last = turns[turns.length - 1]?.reply;
@@ -208,6 +216,12 @@ export function SessionPage() {
           )
         }
       />
+
+      {redirected && !busy && (
+        <div className="handoff">
+          <button onClick={switchMode}>Learn about this instead</button>
+        </div>
+      )}
 
       {handOff && !busy && (
         <div className="handoff">
@@ -261,6 +275,11 @@ export function SessionPage() {
               {session.attempts_left === 1 ? "1 try left" : `${session.attempts_left} tries left`}
             </p>
           </>
+        ) : redirected ? (
+          <p className="small muted">
+            Solve mode is for working through a specific problem. Next time, pick{" "}
+            <strong>Learn a topic</strong> for questions like this.
+          </p>
         ) : (
           <p className={`done ${session.status}`}>
             {session.status === "solved"
@@ -275,14 +294,16 @@ export function SessionPage() {
               Hint
             </button>
           )}
-          <button
-            className="secondary"
-            disabled={busy}
-            aria-expanded={explainOpen}
-            onClick={() => setExplainOpen((v) => !v)}
-          >
-            Explain differently
-          </button>
+          {!redirected && (
+            <button
+              className="secondary"
+              disabled={busy}
+              aria-expanded={explainOpen}
+              onClick={() => setExplainOpen((v) => !v)}
+            >
+              Explain differently
+            </button>
+          )}
           {learn && (
             <button className="secondary" disabled={busy} onClick={switchMode}>
               Give me a problem to try
@@ -300,7 +321,7 @@ export function SessionPage() {
           )}
         </div>
 
-        {explainOpen && (
+        {explainOpen && !redirected && (
           <div className="explain-picker">
             <div className="chips">
               {EXPLAIN_STYLES.map((s) => (
