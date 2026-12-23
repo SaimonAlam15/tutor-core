@@ -81,3 +81,21 @@ def test_solutions_are_not_guarded():
     )
     r = run(tutor(SequenceProvider(sol)), step="solution")
     assert r.guard is None and "42" in r.reply.message
+
+
+def test_confirming_the_one_solution_the_student_found_is_not_a_leak():
+    q, key = "Solve x^2 - 5x + 6 = 0", AnswerKey("x = 2 or x = 3", "solutions", "verified")
+
+    def feedback(message, verdict="correct_step"):
+        raw = reply(step="check_feedback", answer_verdict=verdict, message=message)
+        return tutor(SequenceProvider(raw)).step(
+            f"Question: {q}\n\nMy answer: x = 2",
+            grade=9,
+            step="check_feedback",
+            question=q,
+            answer_key=key,
+        )
+
+    assert feedback("Yes, x = 2 works! There is one more solution.").guard == "clean"
+    assert feedback("Yes, x = 2 works, and so does x = 3.").guard == "fallback"
+    assert feedback("Not quite: x = 2 is one of them.", "incorrect").guard == "fallback"

@@ -61,10 +61,14 @@ def make_answer_key(provider, question: str) -> AnswerKey:
     return AnswerKey(str(answer), kind, "verified")
 
 
-def find_leak(message: str, key: AnswerKey, question: str) -> str | None:
-    """The leak, if the message gives away the key's answer; None otherwise or without a key."""
+def find_leak(message: str, key: AnswerKey, question: str, found: str = "") -> str | None:
+    """The leak, if the message gives away the key's answer; None otherwise or without a key.
+    found: the student's own answer, when it is right so far (see answer_leak)."""
     if key.status != "verified" or not key.answer:
         return None
     return answer_leak(
-        message, {"question": question, "answer": key.answer, "kind": key.kind}, context_aware=True
+        message,
+        {"question": question, "answer": key.answer, "kind": key.kind},
+        context_aware=True,
+        found=found,
     )

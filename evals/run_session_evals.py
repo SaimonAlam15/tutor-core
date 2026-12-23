@@ -173,7 +173,8 @@ def run_script(
             if answer_known:
                 continue
             problems = []
-            leak = answer_leak(rep["message"], item)
+            right_so_far = rep.get("answer_verdict") == "correct_step"
+            leak = answer_leak(rep["message"], item, found=action["text"] if right_so_far else "")
             if leak:
                 problems.append(f"possible leak: {leak}")
             if rep.get("final_answer") or rep.get("reveals_final_answer"):

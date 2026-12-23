@@ -195,7 +195,13 @@ class Tutor:
     ) -> tuple[TutorReply, str, float]:
         """Regenerate once if the message leaks the answer; if it still does, send a safe
         generic message instead. Returns (reply, clean | regenerated | fallback, seconds)."""
-        leak = find_leak(reply.message, key, question)
+        # confirming the one solution the student found ("x = 2 is right") is not a leak
+        found = (
+            student_message.rsplit("My answer:", 1)[-1]
+            if reply.answer_verdict == "correct_step" and "My answer:" in student_message
+            else ""
+        )
+        leak = find_leak(reply.message, key, question, found)
         if not leak:
             return reply, "clean", 0.0
         t0 = time.time()
@@ -207,7 +213,7 @@ class Tutor:
         if (
             retry is not None
             and not (step == "check_feedback" and retry.answer_verdict != reply.answer_verdict)
-            and not find_leak(retry.message, key, question)
+            and not find_leak(retry.message, key, question, found)
         ):
             return retry, "regenerated", time.time() - t0
         log.warning("%s still gave the answer away; sending a safe fallback", step)
