@@ -72,6 +72,34 @@ def test_not_an_attempt_does_not_use_up_a_try(client_for):
     assert r.json()["session"]["status"] == "open"
 
 
+def test_correct_steps_do_not_use_up_tries_or_bring_on_the_solution(client_for):
+    p = ScriptedProvider(verdicts=["correct_step", "incorrect", "correct_step", "correct"])
+    client = client_for(p)
+    s = client.post("/sessions", json={"question": "a^2 + sqrt(25) = 9"}).json()
+    left = []
+    for text in ("5", "14", "4"):
+        r = act(client, s["id"], "answer", text)
+        assert steps(r) == ["check_feedback"]
+        assert r.json()["session"]["status"] == "open"
+        left.append(r.json()["session"]["attempts_left"])
+    assert left == [3, 2, 2]
+
+    r = act(client, s["id"], "answer", "a = 2 or a = -2")
+    assert r.json()["session"]["status"] == "solved"
+    assert "attempt 1: '5' (correct_step); attempt 2: '14' (incorrect)" in p.calls[-1][0]
+
+
+def test_after_a_correct_step_two_hints_unlock_the_solution(client_for):
+    client = client_for(ScriptedProvider(verdicts=["correct_step"]))
+    sid = start(client)["id"]
+    act(client, sid, "answer", "12")
+    act(client, sid, "hint")
+    assert act(client, sid, "solution").status_code == 409
+    r = act(client, sid, "hint")
+    assert r.json()["session"]["can_request_solution"] is True
+    assert steps(act(client, sid, "solution")) == ["solution"]
+
+
 def test_solution_is_locked_until_the_student_has_tried(client_for):
     client = client_for(ScriptedProvider(verdicts=["incorrect"]))
     sid = start(client)["id"]

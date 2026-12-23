@@ -221,6 +221,28 @@ describe("student home and tutor chat", () => {
     expect(screen.getByText("2 tries left")).toBeInTheDocument();
   });
 
+  it("marks a correct step as correct and keeps the question open", async () => {
+    asStudent((url) => {
+      if (url === "/sessions/sess1") return [200, session];
+      if (url === "/sessions/sess1/actions") {
+        return [200, {
+          session,
+          turns: [turn(1, "answer", "3x = 15", reply("check_feedback", "Yes! What is x?", { answer_verdict: "correct_step" }), "t1")],
+        }];
+      }
+      return [404, {}];
+    });
+    renderAt("/s/sess1");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Your answer"), "3x = 15");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+
+    expect(await screen.findByText("Correct!")).toHaveClass("verdict", "correct");
+    expect(screen.queryByText("Not quite")).toBeNull();
+    expect(screen.getByText("3 tries left")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your answer")).toBeInTheDocument();
+  });
+
   it("asks for a hint and an explanation in the student's chosen style", async () => {
     let n = 0;
     asStudent((url) => {

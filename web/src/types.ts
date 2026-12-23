@@ -46,7 +46,7 @@ export interface FlagPage {
 export interface TutorReply {
   step: string;
   message: string;
-  answer_verdict?: "correct" | "incorrect" | "not_an_attempt" | null;
+  answer_verdict?: "correct" | "correct_step" | "incorrect" | "not_an_attempt" | null;
   verification?: { status: "verified" | "corrected" | "unverified" | "unchecked" } | null;
   flags: {
     safety_concern: boolean;

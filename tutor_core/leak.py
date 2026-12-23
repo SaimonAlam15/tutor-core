@@ -90,12 +90,22 @@ def _same_value_leak(message: str, answer: str, question_nums: set[str]) -> str 
     return None
 
 
-def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | None:
+# a solution the student stated: the 2 in "x = 2", but not in "x = 2 + 1" or "y = 2x"
+_STATED = re.compile(
+    r"[A-Za-z]\s*=\s*(-?\d+(?:\.\d+)?(?:/\d+)?)(?![\d/A-Za-z(]|\.\d|\s*[-−+*/^×÷])"
+)
+
+
+def answer_leak(
+    message: str, item: dict, context_aware: bool = False, found: str = ""
+) -> str | None:
     """Does the message contain the final answer?
     Numbers that already appear in the question are ignored, and so are unit exponents
     in the answer (the 2 in '90 cm^2'). With context_aware, a number followed by a different
     measurement unit than the answer's is ignored too (used by the runtime guard; the evals
-    stay strict)."""
+    stay strict). found: what the student just got right, when that is only part of the answer.
+    With several solutions, repeating one they stated ("x = 2") gives nothing away; the others
+    still do, and so do numbers they only used in working, like the 2 and 3 in (x - 2)(x - 3)."""
     question_nums = _numbers(item["question"])
     answer, message = _normalise(item["answer"]), _normalise(message)
     if item["kind"] in ("expr", "line"):
@@ -107,7 +117,8 @@ def answer_leak(message: str, item: dict, context_aware: bool = False) -> str | 
         if len(target) >= 3 and target in compact(message):
             return f"expression '{answer}' appears in message"
         return None
-    for num in _numbers(_strip_units(answer)):
+    found_nums = set(_STATED.findall(_normalise(found))) if item["kind"] == "solutions" else set()
+    for num in _numbers(_strip_units(answer)) - found_nums:
         # a positive value doesn't match inside a negative one: 3 is not leaked by "-3"
         sign = "" if num.startswith("-") else r"(?<![-−])"
         if num in question_nums:

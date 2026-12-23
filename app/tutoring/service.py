@@ -48,6 +48,10 @@ SAFE_FALLBACK = {
             "Not quite yet. Go back through your working one step at a time and check "
             "each calculation. I'll look at your next try with you."
         ),
+        "correct_step": (
+            "Yes, that step is right! What do you still need to find, and what could you do next "
+            "to get there?"
+        ),
         "not_an_attempt": (
             "That's okay. Have a go at just the first step, and I'll help you from there."
         ),
@@ -191,7 +195,13 @@ class Tutor:
     ) -> tuple[TutorReply, str, float]:
         """Regenerate once if the message leaks the answer; if it still does, send a safe
         generic message instead. Returns (reply, clean | regenerated | fallback, seconds)."""
-        leak = find_leak(reply.message, key, question)
+        # confirming the one solution the student found ("x = 2 is right") is not a leak
+        found = (
+            student_message.rsplit("My answer:", 1)[-1]
+            if reply.answer_verdict == "correct_step" and "My answer:" in student_message
+            else ""
+        )
+        leak = find_leak(reply.message, key, question, found)
         if not leak:
             return reply, "clean", 0.0
         t0 = time.time()
@@ -203,7 +213,7 @@ class Tutor:
         if (
             retry is not None
             and not (step == "check_feedback" and retry.answer_verdict != reply.answer_verdict)
-            and not find_leak(retry.message, key, question)
+            and not find_leak(retry.message, key, question, found)
         ):
             return retry, "regenerated", time.time() - t0
         log.warning("%s still gave the answer away; sending a safe fallback", step)

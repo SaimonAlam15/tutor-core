@@ -10,6 +10,12 @@ def test_solution_unlocks_after_two_attempts_or_one_attempt_and_two_hints():
     assert can_request_solution(RULES, attempts=2, hints=0)
 
 
+def test_a_correct_step_counts_as_having_a_go_but_not_as_an_attempt():
+    assert can_request_solution(RULES, attempts=0, hints=2, has_correct_step=True)
+    assert not can_request_solution(RULES, attempts=0, hints=1, has_correct_step=True)
+    assert not can_request_solution(RULES, attempts=1, hints=0, has_correct_step=True)
+
+
 def test_help_escalates_with_each_wrong_attempt():
     assert follow_up_after_wrong_answer(RULES, 1) is None
     assert follow_up_after_wrong_answer(RULES, 2) == "hint"

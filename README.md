@@ -32,7 +32,8 @@ evals/
   verify_answers.py         recomputes every dataset answer with SymPy
   leak_traps_v0.jsonl       8 questions where the natural hint writes the answer (HCF, LCM,
                             factor pairs, ...); run with --maths evals/leak_traps_v0.jsonl
-  session_scripts_v0.jsonl  8 scripted student sessions (idk, wrong answers, hints, explain,
+  multi_step_v0.jsonl       questions with checkable steps on the way (used by the session scripts)
+  session_scripts_v0.jsonl  11 scripted student sessions (idk, wrong answers, correct steps, hints, explain,
                             locked solution, right answer) for run_session_evals.py
   run_evals.py              runs the prompt against a model and reports passes/failures
   run_session_evals.py      replays the scripted sessions through the sessions API: no
@@ -170,8 +171,10 @@ GET  /sessions/{id}               state + every turn
 Rules (thresholds are settings: `MAX_ATTEMPTS`, `SOLUTION_AFTER_ATTEMPTS`, `SOLUTION_AFTER_HINTS`):
 - 1st wrong answer: feedback on the specific mistake. 2nd: feedback + a hint. 3rd: feedback +
   the worked solution.
-- "Show solution" unlocks after 2 attempts, or 1 attempt + 2 hints; before that it's a 409.
+- "Show solution" unlocks after 2 attempts, or 1 attempt (or correct step) + 2 hints; before that it's a 409.
 - Blank / "idk" / random-guess answers (`answer_verdict: not_an_attempt`) don't use up a try.
+- A correct step that doesn't finish the question (`answer_verdict: correct_step`) doesn't use up
+  a try either: the tutor confirms it and asks for the next step.
 - A correct answer ends the question (`solved`); after `solved` or `solution_shown` only
   `explain` is allowed.
 - If a model call fails, nothing is saved (502) and the student can retry.
