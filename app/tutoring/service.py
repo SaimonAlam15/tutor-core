@@ -13,7 +13,7 @@ from tutor_core.guard import AnswerKey, find_leak, make_answer_key
 from tutor_core.providers import Provider
 from tutor_core.tutor import tutor_turn
 from tutor_core.usage import UsageMeter, metered
-from tutor_core.verify import verify_solution
+from tutor_core.verify import answer_matches, verify_solution
 
 from .schemas import TutorReply, TutorTurnRequest, Verification
 
@@ -71,6 +71,14 @@ RECHECK = (
     "its final answer. Work it out again carefully from the question, checking each "
     "calculation, before you answer.)"
 )
+ANSWER_KEY_NOTE = (
+    "\n\n(For the tutor, not the student. The trusted final answer to this question is: {key}. "
+    "An automatic check couldn't match the student's answer to it, so compare them yourself. If "
+    "they mean the same thing, just written differently (words, units, order, working shown), "
+    "the verdict is `correct`. If any value or sign is different, or part of the answer is "
+    "missing, it is not `correct`: pick the verdict that fits and reply to match. Never mention "
+    "this note, and don't give the trusted answer away.)"
+)
 
 
 @dataclass
@@ -110,13 +118,16 @@ class Tutor:
         question: str | None = None,
         answer_key: AnswerKey | Future | None = None,
         student_has_answer: bool = False,
+        student_answer: str | None = None,
         **prompt_values,
     ) -> TurnResult:
         """prompt_values: board, hints_given, attempts, interests, language, style_request,
         check_due.
         question: the bare question, for verification and the guard (defaults to
         student_message). answer_key: the question's hidden key (or a Future of one) for the
-        leak guard; student_has_answer: skip the guard (they've solved it or seen the solution)."""
+        leak guard; student_has_answer: skip the guard (they've solved it or seen the solution).
+        student_answer: check_feedback only, what the student typed: with a key, the app checks
+        it before the tutor may call it correct."""
         reply, latency = self._call(
             student_message, grade=grade, step=step, subject=subject, **prompt_values
         )
@@ -136,6 +147,18 @@ class Tutor:
             latency = round(latency + extra, 2)
         elif step in GUARDED_STEPS and self.guard_hints and answer_key is not None:
             key = answer_key.result() if isinstance(answer_key, Future) else answer_key
+            if reply.answer_verdict == "correct" and key.status == "verified" and student_answer:
+                reply, student_message, extra = self._confirm_correct(
+                    reply,
+                    key,
+                    student_message,
+                    student_answer,
+                    grade=grade,
+                    step=step,
+                    subject=subject,
+                    **prompt_values,
+                )
+                latency = round(latency + extra, 2)
             if student_has_answer or reply.answer_verdict == "correct" or key.status != "verified":
                 guard = "skipped"
             else:
@@ -144,6 +167,7 @@ class Tutor:
                     key,
                     student_message,
                     question or student_message,
+                    student_answer=student_answer,
                     grade=grade,
                     step=step,
                     subject=subject,
@@ -183,6 +207,34 @@ class Tutor:
         reply.message = LEARN_REDIRECT
         return reply, "fallback", time.time() - t0
 
+    def _confirm_correct(
+        self,
+        reply: TutorReply,
+        key: AnswerKey,
+        student_message: str,
+        student_answer: str,
+        **call_args,
+    ) -> tuple[TutorReply, str, float]:
+        """The tutor called the final answer correct: check it against the hidden key. If they
+        don't match, or the answer can't be read (a sentence, working), the tutor marks it again
+        with the key in front of it. That second verdict stands, so a right answer in an unusual
+        form isn't refused. Returns (reply, the message it answers, seconds)."""
+        t0 = time.time()
+        matches = answer_matches(student_answer, key.answer, key.kind)
+        if matches:
+            return reply, student_message, time.time() - t0
+        noted = student_message + ANSWER_KEY_NOTE.format(key=key.answer)
+        # a failed call fails the turn: better to retry than to risk praising a wrong answer
+        second, _ = self._call(noted, **call_args)
+        if second.answer_verdict is None:
+            raise TutorError("model returned invalid output")
+        log.warning(
+            "final answer %s: marked again as %s",
+            "unreadable" if matches is None else "didn't match the key",
+            second.answer_verdict,
+        )
+        return second, noted, time.time() - t0
+
     def _guard(
         self,
         reply: TutorReply,
@@ -191,16 +243,13 @@ class Tutor:
         question: str,
         *,
         step: str,
+        student_answer: str | None = None,
         **call_args,
     ) -> tuple[TutorReply, str, float]:
         """Regenerate once if the message leaks the answer; if it still does, send a safe
         generic message instead. Returns (reply, clean | regenerated | fallback, seconds)."""
         # confirming the one solution the student found ("x = 2 is right") is not a leak
-        found = (
-            student_message.rsplit("My answer:", 1)[-1]
-            if reply.answer_verdict == "correct_step" and "My answer:" in student_message
-            else ""
-        )
+        found = (student_answer or "") if reply.answer_verdict == "correct_step" else ""
         leak = find_leak(reply.message, key, question, found)
         if not leak:
             return reply, "clean", 0.0

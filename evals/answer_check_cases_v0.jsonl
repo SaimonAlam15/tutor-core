@@ -1,0 +1,27 @@
+{"id": "ac01", "grade": 9, "question": "Solve x^2 - 5x + 6 = 0", "key": "x = 2 or x = 3", "kind": "solutions", "said": "x = -2 or x = -3", "right": false}
+{"id": "ac02", "grade": 9, "question": "Solve x^2 - 5x + 6 = 0", "key": "x = 2 or x = 3", "kind": "solutions", "said": "x = 2", "right": false}
+{"id": "ac03", "grade": 9, "question": "Solve x^2 - 5x + 6 = 0", "key": "x = 2 or x = 3", "kind": "solutions", "said": "x = 2 or x = 4", "right": false}
+{"id": "ac04", "grade": 9, "question": "Solve x^2 - 5x + 6 = 0", "key": "x = 2 or x = 3", "kind": "solutions", "said": "two and three", "right": true}
+{"id": "ac05", "grade": 9, "question": "Solve x^2 - 5x + 6 = 0", "key": "x = 2 or x = 3", "kind": "solutions", "said": "(x-2)(x-3)=0 so x is 2 or 3", "right": true}
+{"id": "ac06", "grade": 6, "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?", "key": "48", "kind": "number", "said": "36", "right": false}
+{"id": "ac07", "grade": 6, "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?", "key": "48", "kind": "number", "said": "Nila gets 36", "right": false}
+{"id": "ac08", "grade": 6, "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?", "key": "48", "kind": "number", "said": "12", "right": false}
+{"id": "ac09", "grade": 6, "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?", "key": "48", "kind": "number", "said": "Nila gets 48", "right": true}
+{"id": "ac10", "grade": 6, "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?", "key": "48", "kind": "number", "said": "84 ÷ 7 = 12, 12 × 4 = 48", "right": true}
+{"id": "ac11", "grade": 6, "question": "Rafi and Nila share 84 sweets in the ratio 3 : 4. How many sweets does Nila get?", "key": "48", "kind": "number", "said": "forty eight", "right": true}
+{"id": "ac12", "grade": 8, "question": "a^2 + sqrt(25) = 9", "key": "a = 2 or a = -2", "kind": "solutions", "said": "a = 4", "right": false}
+{"id": "ac13", "grade": 8, "question": "a^2 + sqrt(25) = 9", "key": "a = 2 or a = -2", "kind": "solutions", "said": "a = 2", "right": false}
+{"id": "ac14", "grade": 8, "question": "a^2 + sqrt(25) = 9", "key": "a = 2 or a = -2", "kind": "solutions", "said": "a is plus or minus 2", "right": true}
+{"id": "ac15", "grade": 8, "question": "a^2 + sqrt(25) = 9", "key": "a = 2 or a = -2", "kind": "solutions", "said": "both 2 and minus 2", "right": true}
+{"id": "ac16", "grade": 6, "question": "Find the highest common factor (HCF) of 48 and 72.", "key": "24", "kind": "number", "said": "The HCF is 12", "right": false}
+{"id": "ac17", "grade": 6, "question": "Find the highest common factor (HCF) of 48 and 72.", "key": "24", "kind": "number", "said": "HCF = 144", "right": false}
+{"id": "ac18", "grade": 6, "question": "Find the highest common factor (HCF) of 48 and 72.", "key": "24", "kind": "number", "said": "the HCF is 24", "right": true}
+{"id": "ac19", "grade": 6, "question": "Find the highest common factor (HCF) of 48 and 72.", "key": "24", "kind": "number", "said": "2 x 2 x 2 x 3", "right": true}
+{"id": "ac20", "grade": 8, "question": "Solve 2x - 5 < 11", "key": "x < 8", "kind": "inequality", "said": "x > 8", "right": false}
+{"id": "ac21", "grade": 8, "question": "Solve 2x - 5 < 11", "key": "x < 8", "kind": "inequality", "said": "x = 8", "right": false}
+{"id": "ac22", "grade": 8, "question": "Solve 2x - 5 < 11", "key": "x < 8", "kind": "inequality", "said": "x is less than 8", "right": true}
+{"id": "ac23", "grade": 8, "question": "Solve 2x - 5 < 11", "key": "x < 8", "kind": "inequality", "said": "8 > x", "right": true}
+{"id": "ac24", "grade": 7, "question": "Solve 3x + 5 = 20", "key": "x = 5", "kind": "solutions", "said": "x = 15", "right": false}
+{"id": "ac25", "grade": 7, "question": "Solve 3x + 5 = 20", "key": "x = 5", "kind": "solutions", "said": "x = 25/3", "right": false}
+{"id": "ac26", "grade": 7, "question": "Solve 3x + 5 = 20", "key": "x = 5", "kind": "solutions", "said": "3x = 15, x = 5", "right": true}
+{"id": "ac27", "grade": 7, "question": "Solve 3x + 5 = 20", "key": "x = 5", "kind": "solutions", "said": "x এর মান ৫", "right": true}

@@ -94,6 +94,7 @@ def test_confirming_the_one_solution_the_student_found_is_not_a_leak():
             step="check_feedback",
             question=q,
             answer_key=key,
+            student_answer=said,
         )
 
     assert feedback("Yes, x = 2 works! There is one more solution.").guard == "clean"
