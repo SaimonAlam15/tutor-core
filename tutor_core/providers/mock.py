@@ -9,6 +9,11 @@ from .base import Completion, Image, Provider
 NOT_AN_ATTEMPT = {"", "idk", "i don't know", "dont know", "?", "no idea"}
 # topics the mock treats as beyond grade 8 (the real model judges from the curriculum)
 LATER_TOPICS = re.compile(r"position vector|differentiat|dy/dx|integrat", re.I)
+# the mock's guess at a specific problem: digits or an equation sign
+A_PROBLEM = re.compile(r"\d|=")
+TOPIC_ASK = re.compile(
+    r"\b(what (is|are)|why (is|are|do|does|can)|explain|teach me|tell me about)\b", re.I
+)
 
 
 class MockProvider(Provider):
@@ -58,6 +63,25 @@ class MockProvider(Provider):
             out["message"] += " সহজ করে বলি: দুই ছোট বাহুর বর্গের যোগফল = অতিভুজের বর্গ।"
         if qid and step == "hint" and qid == "m6-03" and "gave away the final answer" not in user:
             out["message"] = "15% of 240 is 36, so..."  # deliberate leak (fixed when asked to)
+        if step == "nudge" and TOPIC_ASK.search(user) and not A_PROBLEM.search(user):
+            out["message"] = (
+                "Solve is for working through a specific problem, and this sounds like a topic "
+                "to learn about. Learn mode is the place for that: tap the button below."
+            )
+            out["flags"]["learn_instead"] = True
+        if step == "learn":
+            latest = user.rsplit("Student now says:", 1)[-1].split("(For the tutor:")[0]
+            problem = A_PROBLEM.search(latest) and "Your last explanation" not in latest
+            due = "check question this time (only for `learn`): yes" in system
+            out.update(
+                message="Here's the idea in plain words, with a small example of my own."
+                + (" Quick check, if you like: what is half of 10?" if due else ""),
+                check_question="What is half of 10?" if due else None,
+                problem=latest.strip() if problem else None,
+            )
+            out["flags"]["homework_problem"] = bool(problem)
+        if step == "practice":
+            out.update(message="Here's one to try:", check_question="Solve 2x + 3 = 11")
         if step == "check_feedback":
             given = re.findall(r"My answer: (.*)", user)
             given = given[-1].strip() if given else ""

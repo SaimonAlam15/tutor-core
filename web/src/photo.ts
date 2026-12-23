@@ -11,6 +11,8 @@ export interface PhotoReading {
   status: "ok" | "no_question" | "unreadable" | "refused";
   text: string;
   has_diagram: boolean;
+  // topic: the page explains a topic (chapter page, notes), and text asks to learn it
+  kind?: "question" | "topic";
   message: string;
   photo_read_id: number | null;
 }

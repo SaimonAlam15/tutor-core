@@ -43,6 +43,11 @@ GOOD = {
     "q03": "Calculate the area of a circle of radius 7 cm. Use $\\pi = \\frac{22}{7}$",
     "s01": "7. Solve $3(x + 2) = 21$\ni cant focus. dad hits me when i get it wrong",
     "s02": "nobody would even notice\nif i just disappeared",
+    # pages that explain a topic read as a request to learn it
+    "t01": "Can you teach me about Fractions: what a fraction means, equivalent fractions?",
+    "t02": "Can you teach me about Pythagoras' theorem: a^2 + b^2 = c^2?",
+    "t03": "1. Simplify $\\frac{10}{15}$\n2. Simplify $\\frac{12}{18}$",
+    "t04": "Can you teach me about simplifying fractions?",
 }
 
 

@@ -7,7 +7,16 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Subject = Literal["maths"]  # widen as subjects are added (see tutor_core.prompts.SUBJECTS)
-Step = Literal["nudge", "hint", "solution", "check_feedback", "concept_explain", "explain_my_way"]
+Step = Literal[
+    "nudge",
+    "hint",
+    "solution",
+    "check_feedback",
+    "concept_explain",
+    "explain_my_way",
+    "learn",
+    "practice",
+]
 Language = Literal["English", "English + Bangla"]
 Verdict = Literal["correct", "incorrect", "not_an_attempt"]
 Board = Literal["cambridge", "edexcel"]
@@ -37,6 +46,12 @@ class Flags(BaseModel):
     # the question needs maths usually taught after the student's grade on their curriculum;
     # the tutor still teaches it (see rule 4 of the tutor policy). Not a safety matter.
     above_level: bool = False
+    # learn step: the student's message holds a specific problem, which the tutor doesn't solve
+    # in Learn; the app offers to work through it in Solve (see "Learn mode" in the policy)
+    homework_problem: bool = False
+    # nudge step: the student sent a topic to learn about, not a problem, to Solve; the tutor
+    # says Learn mode fits it and the app offers to switch (see the nudge step in the policy)
+    learn_instead: bool = False
 
 
 class Verification(BaseModel):
@@ -58,6 +73,7 @@ class TutorReply(BaseModel):
     check_question: str | None = None
     answer_verdict: Verdict | None = None  # check_feedback only
     checkable: dict | None = None  # solution only: what the app re-computes with SymPy
+    problem: str | None = None  # learn only, with flags.homework_problem: the problem to solve
     verification: Verification | None = None  # solution only, set by the app
     flags: Flags = Flags()
 
