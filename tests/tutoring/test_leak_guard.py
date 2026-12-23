@@ -86,10 +86,10 @@ def test_solutions_are_not_guarded():
 def test_confirming_the_one_solution_the_student_found_is_not_a_leak():
     q, key = "Solve x^2 - 5x + 6 = 0", AnswerKey("x = 2 or x = 3", "solutions", "verified")
 
-    def feedback(message, verdict="correct_step"):
+    def feedback(message, verdict="correct_step", said="x = 2"):
         raw = reply(step="check_feedback", answer_verdict=verdict, message=message)
         return tutor(SequenceProvider(raw)).step(
-            f"Question: {q}\n\nMy answer: x = 2",
+            f"Question: {q}\n\nMy answer: {said}",
             grade=9,
             step="check_feedback",
             question=q,
@@ -99,3 +99,6 @@ def test_confirming_the_one_solution_the_student_found_is_not_a_leak():
     assert feedback("Yes, x = 2 works! There is one more solution.").guard == "clean"
     assert feedback("Yes, x = 2 works, and so does x = 3.").guard == "fallback"
     assert feedback("Not quite: x = 2 is one of them.", "incorrect").guard == "fallback"
+    # the numbers in a factorised form aren't solutions they have found yet
+    for said in ("(x - 2)(x - 3) = 0", "(x-2)(x-3)=0", "2 and 3 multiply to 6"):
+        assert feedback("Yes! So x = 2 or x = 3.", said=said).guard == "fallback"
