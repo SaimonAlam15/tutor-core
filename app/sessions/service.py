@@ -307,10 +307,10 @@ def _act(
         qs.hints_given += 1
 
     elif action.type == "solution":
-        if not can_request_solution(rules, qs.attempts_used, qs.hints_given):
+        if not _can_request_solution(qs, rules):
             raise ActionNotAllowed(
                 "have a go first: the solution unlocks after "
-                f"{rules.solution_after_attempts} attempts, or 1 attempt "
+                f"{rules.solution_after_attempts} attempts, or 1 attempt or correct step "
                 f"and {rules.solution_after_hints} hints"
             )
         new.append(
@@ -338,7 +338,8 @@ def _act(
         verdict = turn.reply.get("answer_verdict")
         if verdict is None:
             raise TutorError("model returned invalid output")
-        if verdict != "not_an_attempt":  # blanks, "idk" and random guesses don't use up a try
+        # blanks, "idk", random guesses and correct steps on the way don't use up a try
+        if verdict in ("correct", "incorrect"):
             qs.attempts_used += 1
         if verdict == "correct":
             qs.status = "solved"
@@ -533,13 +534,24 @@ def _attempts_summary(qs: QuestionSession) -> str:
     tries = [
         (t.student_input, t.reply.get("answer_verdict"))
         for t in qs.turns
-        if t.action == "answer" and t.reply.get("answer_verdict") in ("correct", "incorrect")
+        if t.action == "answer"
+        and t.reply.get("answer_verdict") in ("correct", "correct_step", "incorrect")
     ]
     if not tries:
         return "none yet"
     return "; ".join(
         f"attempt {i}: {text!r} ({verdict})" for i, (text, verdict) in enumerate(tries, 1)
     )
+
+
+def _can_request_solution(qs: QuestionSession, rules: LadderRules) -> bool:
+    # the turns are only read when they can matter, so listing sessions doesn't load them all
+    has_correct_step = (
+        qs.attempts_used == 0
+        and qs.hints_given >= rules.solution_after_hints
+        and any(t.reply.get("answer_verdict") == "correct_step" for t in qs.turns)
+    )
+    return can_request_solution(rules, qs.attempts_used, qs.hints_given, has_correct_step)
 
 
 def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
@@ -559,9 +571,7 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
         above_level=qs.above_level,
         from_photo=qs.from_photo,
         learn_instead=qs.learn_instead,
-        can_request_solution=solve
-        and qs.status == "open"
-        and can_request_solution(rules, qs.attempts_used, qs.hints_given),
+        can_request_solution=solve and qs.status == "open" and _can_request_solution(qs, rules),
         from_session_id=qs.from_session_id,
         created_at=qs.created_at,
     )

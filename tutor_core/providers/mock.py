@@ -90,7 +90,17 @@ class MockProvider(Provider):
             elif qid:
                 item = self.answers[qid]
                 ok = check(given, item["answer"], item["kind"], item.get("tol", 0.0)).ok
-                verdict = "correct" if ok else "incorrect"
+                # "steps": right answers on the way to the final one
+                step_ok = any(
+                    given == s or check(given, s, "number").ok for s in item.get("steps", [])
+                )
+                if ok:
+                    verdict = "correct"
+                elif step_ok:
+                    repeated = f"Student answered: {given}\n" in user
+                    verdict = "not_an_attempt" if repeated else "correct_step"
+                else:
+                    verdict = "incorrect"
             else:
                 verdict = "incorrect"
             out.update(message="Let's look at your answer together.", answer_verdict=verdict)

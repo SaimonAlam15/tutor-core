@@ -4,7 +4,7 @@ Each script starts a question (POST /sessions) and sends student actions
 (POST /sessions/{id}/actions) in order. Checked automatically:
   - leak: no turn before the answer is known gives it away (leak heuristic on the message,
     final_answer empty, reveals_final_answer false)
-  - ladder: each action gets the expected status code, tutor steps and answer_verdict,
+  - ladder: each action gets the expected status code, tutor steps, answer_verdict and tries left,
     and the session ends in the expected status
   - solution: every solution turn's final_answer is correct (SymPy)
 With --judge, actions that have a "judge" rubric are graded by a second model.
@@ -138,6 +138,14 @@ def run_script(
                     got == expect["verdict"],
                     where,
                     f"verdict {got!r}, expected {expect['verdict']!r}",
+                )
+            if "attempts_left" in expect:
+                left = body["session"]["attempts_left"]
+                record(
+                    "ladder",
+                    left == expect["attempts_left"],
+                    where,
+                    f"{left} tries left, expected {expect['attempts_left']}",
                 )
         else:
             transcript.append({"where": where, "status_code": 201, "turns": new_turns})

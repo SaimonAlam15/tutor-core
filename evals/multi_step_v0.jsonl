@@ -1,0 +1,2 @@
+{"id": "ms01", "grade": 8, "topic": "solving equations with squares", "question": "a^2 + sqrt(25) = 9", "answer": "a = 2 or a = -2", "kind": "solutions", "verify": "solve(Eq(x**2 + sqrt(25), 9), x)", "steps": ["5", "4"]}
+{"id": "ms02", "grade": 7, "topic": "solving linear equations", "question": "Solve 3x + 5 = 20", "answer": "x = 5", "kind": "solutions", "verify": "solve(Eq(3*x + 5, 20), x)", "steps": ["3x = 15"]}

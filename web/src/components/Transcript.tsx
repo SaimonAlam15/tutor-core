@@ -64,7 +64,9 @@ export function TutorBubble({ turn, message }: { turn: TurnView; message?: strin
   const text = message ?? reply.message;
   return (
     <li className="bubble tutor">
-      {reply.answer_verdict === "correct" && <span className="verdict correct">Correct!</span>}
+      {(reply.answer_verdict === "correct" || reply.answer_verdict === "correct_step") && (
+        <span className="verdict correct">Correct!</span>
+      )}
       {reply.answer_verdict === "incorrect" && <span className="verdict wrong">Not quite</span>}
       {text && <MathText text={text} />}
       {reply.verification?.status === "unverified" && (

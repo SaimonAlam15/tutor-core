@@ -48,6 +48,10 @@ SAFE_FALLBACK = {
             "Not quite yet. Go back through your working one step at a time and check "
             "each calculation. I'll look at your next try with you."
         ),
+        "correct_step": (
+            "Yes, that step is right! What do you still need to find, and what could you do next "
+            "to get there?"
+        ),
         "not_an_attempt": (
             "That's okay. Have a go at just the first step, and I'll help you from there."
         ),

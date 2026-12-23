@@ -18,7 +18,8 @@ Step = Literal[
     "practice",
 ]
 Language = Literal["English", "English + Bangla"]
-Verdict = Literal["correct", "incorrect", "not_an_attempt"]
+# correct = the whole question is answered; correct_step = right so far, but not finished
+Verdict = Literal["correct", "correct_step", "incorrect", "not_an_attempt"]
 Board = Literal["cambridge", "edexcel"]
 
 
