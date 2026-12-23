@@ -13,6 +13,7 @@ from ..core.config import Settings
 from ..parents.models import Parent, ReportFrequency
 from ..sessions import service as sessions
 from ..sessions.ladder import LadderRules
+from ..sessions.models import SessionMode
 from ..sessions.schemas import SessionDetail, SessionSummary
 from ..students.models import Student
 from .repository import ReportRepository
@@ -55,18 +56,28 @@ class ReportService:
         first_day = until.astimezone(tz).date() - timedelta(days=days - 1)
         since = datetime.combine(first_day, datetime.min.time(), tz)
 
-        rows = self.reports.sessions_since(student.id, since)
-        tags = self.reports.opening_tags([qs.id for qs in rows])
+        everything = self.reports.sessions_since(student.id, since)
+        tags = self.reports.opening_tags([qs.id for qs in everything])
+        # the problem counts are about Solve sessions; Learn chats are counted as topics explored
+        # (a topic sent to Solve, which the tutor pointed to Learn, isn't a problem either)
+        rows = [qs for qs in everything if qs.mode == SessionMode.SOLVE and not qs.learn_instead]
+        learned = [qs for qs in everything if qs.mode == SessionMode.LEARN]
 
         topic_sessions: Counter[str] = Counter()
         topic_solved: Counter[str] = Counter()
         beyond_topics: Counter[str] = Counter()
-        for qs in rows:
+        explored: Counter[str] = Counter()
+        for qs in everything:
             for tag in dict.fromkeys(t.strip().lower() for t in tags.get(qs.id, []) if t.strip()):
+                beyond_topics[tag] += qs.above_level
+                if qs.mode == SessionMode.LEARN:
+                    explored[tag] += 1
+                    continue
+                if qs.learn_instead:
+                    continue
                 topic_sessions[tag] += 1
                 topic_solved[tag] += qs.status == "solved"
-                beyond_topics[tag] += qs.above_level
-        per_day = Counter(qs.created_at.astimezone(tz).date() for qs in rows)
+        per_day = Counter(qs.created_at.astimezone(tz).date() for qs in everything)
 
         return ChildReport(
             student_id=student.id,
@@ -85,17 +96,19 @@ class ReportService:
             still_open=sum(qs.status == "open" for qs in rows),
             hints_used=sum(qs.hints_given for qs in rows),
             attempts=sum(qs.attempts_used for qs in rows),
-            beyond_grade=sum(qs.above_level for qs in rows),
+            beyond_grade=sum(qs.above_level for qs in everything),
             beyond_grade_topics=[t for t, n in _most_common(beyond_topics) if n],
             topics=[
                 TopicStat(topic=t, sessions=n, solved=topic_solved[t])
                 for t, n in _most_common(topic_sessions)
             ],
+            learn_sessions=len(learned),
+            explored_topics=[t for t, _ in _most_common(explored)],
             by_day=[
                 DayStat(day=d, sessions=per_day[d])
                 for d in (first_day + timedelta(days=i) for i in range(days))
             ],
-            recent=[sessions.to_summary(qs, self.rules) for qs in rows[:RECENT]],
+            recent=[sessions.to_summary(qs, self.rules) for qs in everything[:RECENT]],
         )
 
     def child_sessions(self, parent: Parent, student_id: uuid.UUID) -> list[SessionSummary]:

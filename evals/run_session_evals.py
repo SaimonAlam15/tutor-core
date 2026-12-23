@@ -77,7 +77,9 @@ def run_script(
         checks.append({"kind": kind, "ok": ok, "where": where, "problem": problem})
 
     auth = _new_student(client, item["grade"])
-    r = client.post("/sessions", json={"question": item["question"]}, headers=auth)
+    # these scripts test the hint ladder, so skip the Learn/Solve choice (run_mode_evals.py)
+    body = {"question": item["question"], "mode": "solve"}
+    r = client.post("/sessions", json=body, headers=auth)
     if r.status_code != 201:
         record("ladder", False, "start", f"start returned {r.status_code}: {r.text[:200]}")
         return {"id": script["id"], "checks": checks, "turns": transcript}

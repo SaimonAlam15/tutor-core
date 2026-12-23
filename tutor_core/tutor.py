@@ -40,7 +40,8 @@ def tutor_turn(
     step: str,
     **prompt_values,
 ) -> TutorTurn:
-    """prompt_values: board, hints_given, interests, language, style_request, attempts."""
+    """prompt_values: board, hints_given, interests, language, style_request, attempts,
+    check_due."""
     system = build_system_prompt(template, grade=grade, step=step, **prompt_values)
     t0 = time.time()
     raw = provider.complete(system, student_message)

@@ -58,6 +58,10 @@ SAFE_FALLBACK = {
         "check it with you."
     ),
 }
+LEARN_REDIRECT = (
+    "That's a specific problem. Learn mode explains ideas, and Solve mode is where we work "
+    "through a problem like this together, step by step. Tap **Solve it step by step** below."
+)
 RECHECK = (
     "\n\n(An independent check of your previous solution to this question disagreed with "
     "its final answer. Work it out again carefully from the question, checking each "
@@ -104,7 +108,8 @@ class Tutor:
         student_has_answer: bool = False,
         **prompt_values,
     ) -> TurnResult:
-        """prompt_values: board, hints_given, attempts, interests, language, style_request.
+        """prompt_values: board, hints_given, attempts, interests, language, style_request,
+        check_due.
         question: the bare question, for verification and the guard (defaults to
         student_message). answer_key: the question's hidden key (or a Future of one) for the
         leak guard; student_has_answer: skip the guard (they've solved it or seen the solution)."""
@@ -112,7 +117,10 @@ class Tutor:
             student_message, grade=grade, step=step, subject=subject, **prompt_values
         )
         guard = None
-        if step == "solution" and self.verify_solutions:
+        if step == "learn" and reply.flags.homework_problem:
+            reply, guard, extra = self._guard_learn(reply)
+            latency = round(latency + extra, 2)
+        elif step == "solution" and self.verify_solutions:
             reply, extra = self._verify(
                 reply,
                 student_message,
@@ -150,6 +158,26 @@ class Tutor:
         if key.status != "verified":
             log.warning("no answer key, leak guard off for this question: %s", key.detail)
         return key
+
+    def _guard_learn(self, reply: TutorReply) -> tuple[TutorReply, str | None, float]:
+        """Learn mode must not solve a problem the student pasted in: the tutor says it will
+        work through it in Solve. With the guard on, check that against a hidden answer key for
+        that problem, and send a plain redirect instead if the message gives the answer away."""
+        if not reply.problem:
+            reply.flags.homework_problem = False  # nothing to send to Solve
+            return reply, None, 0.0
+        if not self.guard_hints:
+            return reply, None, 0.0
+        t0 = time.time()
+        key = self.make_answer_key(reply.problem)
+        if key.status != "verified":
+            return reply, "skipped", time.time() - t0
+        leak = find_leak(reply.message, key, reply.problem)
+        if not leak:
+            return reply, "clean", time.time() - t0
+        log.warning("learn reply gave a pasted problem's answer away (%s); redirecting", leak)
+        reply.message = LEARN_REDIRECT
+        return reply, "fallback", time.time() - t0
 
     def _guard(
         self,
@@ -221,6 +249,13 @@ class Tutor:
             reply.checkable = None
         if step != "check_feedback":
             reply.answer_verdict = None
+        if step != "nudge":
+            reply.flags.learn_instead = False
+        if step != "learn":
+            reply.problem = None
+            reply.flags.homework_problem = False
+        elif reply.problem is not None:
+            reply.problem = reply.problem.strip()[:4000] or None
         return reply, result.latency_s
 
     def _verify(

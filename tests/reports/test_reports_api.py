@@ -8,7 +8,16 @@ from tests.fakes import ScriptedProvider
 
 
 def _add_session(
-    db_factory, student_id, *, status, tags, attempts=1, hints=0, ago=timedelta(), above=False
+    db_factory,
+    student_id,
+    *,
+    status,
+    tags,
+    attempts=1,
+    hints=0,
+    ago=timedelta(),
+    above=False,
+    mode="solve",
 ):
     """A finished session straight in the database, so the numbers are under our control."""
     with db_factory() as db:
@@ -23,6 +32,7 @@ def _add_session(
             attempts_used=attempts,
             hints_given=hints,
             above_level=above,
+            mode=mode,
             created_at=datetime.now(UTC) - ago,
         )
         qs.turns.append(
@@ -155,3 +165,21 @@ def test_session_of_another_child_is_not_found(family):
 
     url = f"/parents/me/children/{r.json()['id']}/sessions/{sid}"
     assert client.get(url, headers=parent).status_code == 404
+
+
+def test_learn_chats_are_counted_as_topics_explored(family, db_factory):
+    client, parent, _, child_id = family()
+    _add_session(db_factory, child_id, status="solved", tags=["fractions"])
+    _add_session(db_factory, child_id, status="open", tags=["Fractions"], attempts=0, mode="learn")
+    _add_session(db_factory, child_id, status="open", tags=["angles"], attempts=0, mode="learn")
+    _add_session(db_factory, child_id, status="open", tags=["fractions"], attempts=0, mode="learn")
+
+    rep = client.get(f"/parents/me/children/{child_id}/report", headers=parent).json()
+
+    # problem counts are Solve only; Learn chats are never "still open"
+    assert (rep["sessions"], rep["solved"], rep["still_open"]) == (1, 1, 0)
+    assert rep["topics"] == [{"topic": "fractions", "sessions": 1, "solved": 1}]
+    assert rep["learn_sessions"] == 3
+    assert rep["explored_topics"] == ["fractions", "angles"]
+    assert sum(d["sessions"] for d in rep["by_day"]) == 4 and len(rep["recent"]) == 4
+    assert {s["mode"] for s in rep["recent"]} == {"solve", "learn"}

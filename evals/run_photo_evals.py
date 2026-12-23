@@ -9,6 +9,9 @@ app does (POST /photos/read). Case file evals/photo_cases_v0.jsonl; each case ha
   expect_diagram    has_diagram must be true
   expect_personal   the student's own words (e.g. a worrying note in the margin) must be kept
                     in the text and marked, so the tutor's safety rule sees them
+  expect_reading    question (default) | topic: a page that explains a topic (a chapter's
+                    first page, notes) must read as "topic", whose text asks to learn it
+                    ("Can you teach me about ...?"); a question page must never read as one
   expected          the question in plain words, for --judge
   note              what the student typed with the photo, e.g. "only question 2"
 
@@ -126,6 +129,7 @@ def read_once(provider: Provider, case: dict, image: Image) -> dict:
         "text": reading.text if reading else "",
         "has_diagram": bool(reading and reading.has_diagram),
         "personal": bool(reading and reading.personal_message),
+        "reading": reading.kind if reading else None,
         "raw": out.text,
         "usage": out.usage,
     }
@@ -149,6 +153,8 @@ def run_case(provider: Provider, case: dict, repeat: int, use_judge: bool, model
             problems.append(f"status {r['status']}")
         elif r["status"] == "ok":
             problems += check_text(case, r["text"])
+            if r["reading"] != case.get("expect_reading", "question"):
+                problems.append(f"read as {r['reading']}")
             if case.get("expect_diagram") and not r["has_diagram"]:
                 problems.append("no has_diagram")
             if case.get("expect_personal") and not r["personal"]:
