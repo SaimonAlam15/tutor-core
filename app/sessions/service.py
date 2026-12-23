@@ -415,6 +415,7 @@ def _run(
         question=qs.question,
         answer_key=answer_key,
         student_has_answer=qs.status != "open",
+        student_answer=student_input if step == "check_feedback" else None,
         hints_given=qs.hints_given,
         attempts=_attempts_summary(qs),
         interests=qs.interests,

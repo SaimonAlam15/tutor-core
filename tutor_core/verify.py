@@ -27,7 +27,7 @@ from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from threading import Lock
 
-from .answer_check import check
+from .answer_check import _clean, _strip_units, check
 
 log = logging.getLogger(__name__)
 
@@ -255,6 +255,44 @@ def verify_with_sympy(final_answer: str | None, checkable: dict | None) -> Verif
     except Exception as exc:  # the expression failed to evaluate or compare
         return done("unchecked", f"compute failed: {type(exc).__name__}: {exc}"[:300])
     return done("verified" if ok else "mismatch", detail, expected)
+
+
+# ---------------------------------------------------------------- a student's answer
+
+# SymPy's parser evaluates what it is given, so a student's text is only parsed when it is
+# nothing but numbers, single letters, these words and maths signs. Anything else is "can't tell".
+_ANSWER_CHARS = re.compile(r"[0-9A-Za-zθ\s+\-*/^=.,;()<>±°%]+")
+_ANSWER_WORDS = {"or", "and", "sqrt", "pi"}
+_BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+MAX_ANSWER_CHARS = 200
+
+
+def answer_matches(given: str, expected: str, kind: str) -> bool | None:
+    """Is a student's typed answer the same as a trusted one? None if it can't be read, e.g.
+    because it is a sentence or shows working."""
+    text = _clean(given.translate(_BANGLA_DIGITS))
+    if kind == "number":
+        text = _strip_units(text)
+    if (
+        not text
+        or len(text) > MAX_ANSWER_CHARS
+        or not _ANSWER_CHARS.fullmatch(text)
+        or re.search(r"\.(?!\d)", text)  # a dot is only ever a decimal point
+        or any(len(w) > 1 and w not in _ANSWER_WORDS for w in re.findall(r"[A-Za-z]+", text))
+    ):
+        return None
+    try:
+        future = _get_pool().submit(check, text, expected, kind, _tolerance(text, False))
+        result = future.result(timeout=TIMEOUT_S)
+    except (FutureTimeout, BrokenProcessPool):
+        _reset_pool()
+        return None
+    except Exception as exc:
+        log.warning("couldn't compare a student's answer: %s", exc)
+        return None
+    if not result.ok and "could not parse" in result.detail:
+        return None
+    return result.ok
 
 
 # ---------------------------------------------------------------- second solve

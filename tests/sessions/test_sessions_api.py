@@ -290,3 +290,16 @@ def test_session_message_limit(client_for):
     r = act(client, sid, "hint")
 
     assert r.status_code == 409 and "message limit" in r.json()["detail"]
+
+
+def test_a_wrong_final_answer_called_correct_does_not_solve_the_question(client_for):
+    class KeyedProvider(ScriptedProvider):
+        def complete(self, system, user):
+            if "Requested step: **answer_key**" in system:
+                return '{"final_answer": "48", "kind": "number", "compute": "84 / 7 * 4"}'
+            return super().complete(system, user)
+
+    client = client_for(KeyedProvider(verdicts=["correct", "incorrect"]), guard_hints=True)
+    sid = start(client)["id"]
+    s = act(client, sid, "answer", "36").json()["session"]
+    assert s["status"] == "open" and s["attempts_left"] == 2

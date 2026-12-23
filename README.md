@@ -33,6 +33,7 @@ evals/
   leak_traps_v0.jsonl       8 questions where the natural hint writes the answer (HCF, LCM,
                             factor pairs, ...); run with --maths evals/leak_traps_v0.jsonl
   multi_step_v0.jsonl       questions with checkable steps on the way (used by the session scripts)
+  answer_check_cases_v0.jsonl  27 right and wrong final answers for run_answer_check_evals.py
   session_scripts_v0.jsonl  11 scripted student sessions (idk, wrong answers, correct steps, hints, explain,
                             locked solution, right answer) for run_session_evals.py
   run_evals.py              runs the prompt against a model and reports passes/failures
@@ -175,6 +176,9 @@ Rules (thresholds are settings: `MAX_ATTEMPTS`, `SOLUTION_AFTER_ATTEMPTS`, `SOLU
 - Blank / "idk" / random-guess answers (`answer_verdict: not_an_attempt`) don't use up a try.
 - A correct step that doesn't finish the question (`answer_verdict: correct_step`) doesn't use up
   a try either: the tutor confirms it and asks for the next step.
+- Before a final answer counts as correct, the app compares it with the question's hidden answer
+  key (needs `GUARD_HINTS`). If they don't match, or it can't read the answer, the tutor marks it
+  again with the key in front of it.
 - A correct answer ends the question (`solved`); after `solved` or `solution_shown` only
   `explain` is allowed.
 - If a model call fails, nothing is saved (502) and the student can retry.
