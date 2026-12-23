@@ -1,0 +1,39 @@
+{"id": "y01", "symbols": ["power"], "form": "latex", "grade": 7, "board": "cambridge", "question": "Work out $3^{4}$ - $2^{5}$.", "answer": "49", "kind": "number"}
+{"id": "y02", "symbols": ["power"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Expand and simplify $(x + 3)^{2}$.", "answer": "x**2 + 6*x + 9", "kind": "expr"}
+{"id": "y03", "symbols": ["power", "fraction"], "form": "latex", "grade": 10, "board": "edexcel", "question": "Evaluate $27^{\\frac{2}{3}}$.", "answer": "9", "kind": "number"}
+{"id": "y04", "symbols": ["root"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Simplify $\\sqrt{72}$. Give your answer in the form $a\\sqrt{b}$.", "answer": "6*sqrt(2)", "kind": "number"}
+{"id": "y05", "symbols": ["cuberoot", "root"], "form": "latex", "grade": 8, "board": "cambridge", "question": "Work out $\\sqrt[3]{64} + \\sqrt{49}$.", "answer": "11", "kind": "number"}
+{"id": "y06", "symbols": ["nthroot", "×"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Work out $\\sqrt[5]{32} \\times \\sqrt[4]{81}$.", "answer": "6", "kind": "number"}
+{"id": "y07", "symbols": ["fraction"], "form": "latex", "grade": 6, "board": "cambridge", "question": "Work out $\\frac{3}{4} + \\frac{5}{6}$.", "answer": "19/12", "kind": "number"}
+{"id": "y08", "symbols": ["fraction"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Solve $\\frac{x + 1}{3} = \\frac{x - 2}{2}$.", "answer": "8", "kind": "solutions"}
+{"id": "y09", "symbols": ["subscript"], "form": "latex", "grade": 9, "board": "edexcel", "question": "A sequence has $a_{1} = 5$ and $a_{n+1} = 2a_{n} - 3$. Find $a_{4}$.", "answer": "19", "kind": "number"}
+{"id": "y10", "symbols": ["subscript", "fraction"], "form": "latex", "grade": 9, "board": "cambridge", "question": "The points $(x_{1}, y_{1}) = (2, 3)$ and $(x_{2}, y_{2}) = (6, 11)$ lie on a line. Work out the gradient $\\frac{y_{2} - y_{1}}{x_{2} - x_{1}}$.", "answer": "2", "kind": "number"}
+{"id": "y11", "symbols": ["abs"], "form": "latex", "grade": 8, "board": "cambridge", "question": "Work out $|-7| + |3 - 10|$.", "answer": "14", "kind": "number"}
+{"id": "y12", "symbols": ["abs"], "form": "latex", "grade": 10, "board": "edexcel", "question": "Solve $|2x - 1| = 5$.", "answer": "3, -2", "kind": "solutions"}
+{"id": "y13", "symbols": ["×", "÷"], "form": "box", "grade": 6, "board": "cambridge", "question": "Work out 12 × 15 ÷ 4.", "answer": "45", "kind": "number"}
+{"id": "y14", "symbols": ["÷", "×", "fraction"], "form": "latex", "grade": 7, "board": "cambridge", "question": "Work out $\\frac{5}{2} \\div \\frac{5}{8} \\times 3$.", "answer": "12", "kind": "number"}
+{"id": "y15", "symbols": ["±"], "form": "box", "grade": 8, "board": "cambridge", "question": "x = 3 ± 5. Write down both values of x.", "answer": "8, -2", "kind": "solutions"}
+{"id": "y16", "symbols": ["±", "power"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Solve $x^{2} = 49$. Use $\\pm$ in your answer.", "answer": "7, -7", "kind": "solutions"}
+{"id": "y17", "symbols": ["≤"], "form": "box", "grade": 8, "board": "cambridge", "question": "Find the largest integer n such that 3n + 2 ≤ 20.", "answer": "6", "kind": "number"}
+{"id": "y18", "symbols": ["≥"], "form": "box", "grade": 8, "board": "cambridge", "question": "Find the smallest integer n such that 5n - 3 ≥ 22.", "answer": "5", "kind": "number"}
+{"id": "y19", "symbols": ["≤"], "form": "latex", "grade": 8, "board": "cambridge", "question": "Solve the inequality $4x - 7 \\le 9$.", "answer": "x <= 4", "kind": "inequality"}
+{"id": "y20", "symbols": ["≥"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Solve the inequality $2 - 3x \\ge 11$.", "answer": "x <= -3", "kind": "inequality"}
+{"id": "y21", "symbols": ["≠", "≤"], "form": "box", "grade": 6, "board": "cambridge", "question": "n is a whole number with 1 ≤ n ≤ 6 and n ≠ 4. How many possible values of n are there?", "answer": "5", "kind": "number"}
+{"id": "y22", "symbols": ["≠", "≤"], "form": "latex", "grade": 7, "board": "cambridge", "question": "$x$ is a whole number, $1 \\le x \\le 6$ and $x \\ne 3$. Find the sum of all the possible values of $x$.", "answer": "18", "kind": "number"}
+{"id": "y23", "symbols": ["≈", "π"], "form": "box", "grade": 7, "board": "cambridge", "question": "Take π ≈ 3.14. Find the circumference of a circle with radius 10 cm.", "answer": "62.8", "kind": "number"}
+{"id": "y24", "symbols": ["≈", "π", "fraction"], "form": "latex", "grade": 7, "board": "cambridge", "question": "Using $\\pi \\approx \\frac{22}{7}$, find the area of a circle with radius 7 cm.", "answer": "154", "kind": "number"}
+{"id": "y25", "symbols": ["π", "power"], "form": "latex", "grade": 8, "board": "cambridge", "question": "A circle has area $49\\pi$ $\\text{cm}^{2}$. Find its radius in cm.", "answer": "7", "kind": "number"}
+{"id": "y26", "symbols": ["θ", "°", "≤"], "form": "box", "grade": 10, "board": "edexcel", "question": "Solve sin θ = 0.5 for 0° ≤ θ ≤ 180°.", "answer": "30, 150", "kind": "solutions"}
+{"id": "y27", "symbols": ["θ", "°", "≤", "fraction"], "form": "latex", "grade": 10, "board": "edexcel", "question": "Find $\\theta$ if $\\cos\\theta = \\frac{1}{2}$ and $0^{\\circ} \\le \\theta \\le 90^{\\circ}$.", "answer": "60", "kind": "number"}
+{"id": "y28", "symbols": ["°"], "form": "latex", "grade": 7, "board": "cambridge", "question": "Two angles of a triangle are $47^{\\circ}$ and $68^{\\circ}$. Find the third angle in degrees.", "answer": "65", "kind": "number"}
+{"id": "y29", "symbols": ["∠", "△", "°"], "form": "box", "grade": 7, "board": "cambridge", "question": "In △ABC, ∠ABC = 90° and ∠BAC = 35°. Find ∠ACB in degrees.", "answer": "55", "kind": "number"}
+{"id": "y30", "symbols": ["∠", "△"], "form": "latex", "grade": 8, "board": "cambridge", "question": "In $\\triangle PQR$, $\\angle P = 2x$, $\\angle Q = 3x$ and $\\angle R = 4x$. Find $x$.", "answer": "20", "kind": "number"}
+{"id": "y31", "symbols": ["∪"], "form": "box", "grade": 8, "board": "cambridge", "question": "A = {1, 2, 3, 4, 5} and B = {4, 5, 6, 7}. How many elements are in A ∪ B?", "answer": "7", "kind": "number"}
+{"id": "y32", "symbols": ["∩"], "form": "box", "grade": 8, "board": "cambridge", "question": "A = {1, 2, 3, 4, 5} and B = {4, 5, 6, 7}. How many elements are in A ∩ B?", "answer": "2", "kind": "number"}
+{"id": "y33", "symbols": ["∈", "ξ", "≤"], "form": "box", "grade": 8, "board": "cambridge", "question": "ξ = {x : x is an integer, 1 ≤ x ≤ 12} and A = {x ∈ ξ : x is a multiple of 3}. How many elements are in A?", "answer": "4", "kind": "number"}
+{"id": "y34", "symbols": ["∅", "∩", "∪"], "form": "box", "grade": 9, "board": "cambridge", "question": "A ∩ B = ∅, n(A) = 4 and n(B) = 5. Find n(A ∪ B).", "answer": "9", "kind": "number"}
+{"id": "y35", "symbols": ["ξ", "∪"], "form": "latex", "grade": 8, "board": "cambridge", "question": "$\\xi = \\{1, 2, 3, \\dots, 10\\}$, $A = \\{2, 4, 6, 8, 10\\}$ and $B = \\{3, 6, 9\\}$. How many elements are in $A \\cup B$?", "answer": "7", "kind": "number"}
+{"id": "y36", "symbols": ["∩"], "form": "latex", "grade": 8, "board": "cambridge", "question": "$A = \\{2, 4, 6, 8, 10\\}$ and $B = \\{3, 6, 9\\}$. How many elements are in $A \\cap B$?", "answer": "1", "kind": "number"}
+{"id": "y37", "symbols": ["∈", "ξ"], "form": "latex", "grade": 9, "board": "cambridge", "question": "$\\xi = \\{1, 2, 3, \\dots, 20\\}$ and $P = \\{x \\in \\xi : x \\text{ is a prime number}\\}$. Find $n(P)$.", "answer": "8", "kind": "number"}
+{"id": "y38", "symbols": ["fraction", "power"], "form": "latex", "grade": 9, "board": "cambridge", "question": "Simplify $\\frac{x^{2} - 9}{x + 3}$.", "answer": "x - 3", "kind": "expr"}
+{"id": "y39", "symbols": ["∅", "∩", "∪"], "form": "latex", "grade": 9, "board": "cambridge", "question": "$A \\cap B = \\emptyset$, $n(A) = 6$ and $n(B) = 3$. Find $n(A \\cup B)$.", "answer": "9", "kind": "number"}

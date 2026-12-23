@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { MathQuestionInput } from "../../components/MathQuestionInput";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { formatTime } from "../../format";
 import { MathText } from "../../MathText";
@@ -113,10 +114,10 @@ export function HomePage() {
         <label className="sr-only" htmlFor="question">
           Your question
         </label>
-        <textarea
+        <MathQuestionInput
           id="question"
           value={question}
-          onChange={(e) => setQuestion(e.target.value)}
+          onChange={setQuestion}
           onKeyDown={onKeyDown}
           rows={4}
           maxLength={4000}
@@ -167,12 +168,12 @@ export function HomePage() {
             ) : (
               <p className="notice" role="status">
                 <strong>Here's what I read from your photo.</strong> Check it against the photo and
-                fix anything I got wrong in the box above, then ask the tutor.
+                fix anything I got wrong in the box above (the preview under it shows the maths),
+                then ask the tutor.
                 {hasDiagram &&
                   " I've described the diagram in words, so check the numbers on it too."}
               </p>
             )}
-            <MathText text={question} />
           </div>
         )}
         {error && (
@@ -196,7 +197,7 @@ export function HomePage() {
           {sessions.map((s) => (
             <li key={s.id}>
               <Link to={`/s/${s.id}`} className="flag-card">
-                <p className="quote clamp">{s.question}</p>
+                <MathText text={s.question} className="quote clamp math-text" />
                 <div className="row small muted">
                   <SessionPill session={s} />
                   {s.from_photo && <span>📷 Photo</span>}

@@ -90,7 +90,7 @@ describe("asking with a photo", () => {
     expect(await screen.findByText(/Here's what I read from your photo/)).toBeInTheDocument();
     expect(bodyOf("/photos/read")).toEqual({ image: "data:image/jpeg;base64,AAAA", note: "only part b" });
     expect(box).toHaveValue(`${READ}\n\nonly part b`);
-    expect(document.querySelector(".photo-read .katex")).not.toBeNull(); // maths preview
+    expect(document.querySelector(".math-preview .katex")).not.toBeNull(); // maths preview
 
     await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
     expect(await screen.findByText("Your question (from your photo)")).toBeInTheDocument();
