@@ -97,8 +97,34 @@ describe("asking with a photo", () => {
     expect(bodyOf("/sessions")).toEqual({
       question: `${READ}\n\nonly part b`,
       subject: "maths",
+      mode: "solve",
       photo_read_id: 41,
     });
+  });
+
+  it("turns a photo of a chapter page into a request to learn the topic", async () => {
+    const ask = "Can you teach me about Fractions: equivalent fractions?";
+    routes = (url) => {
+      if (url === "/sessions") return [200, []];
+      if (url === "/photos/read") return [200, reading({ text: ask, kind: "topic" })];
+      return [404, {}];
+    };
+    const user = userEvent.setup();
+    renderHome();
+    const box = await screen.findByLabelText("Your question");
+    await user.upload(screen.getByLabelText(/Add a photo/), photo());
+
+    expect(await screen.findByText(/This page explains a topic/)).toBeInTheDocument();
+    expect(screen.queryByText(/Here's what I read from your photo/)).toBeNull();
+    expect(box).toHaveValue(ask);
+    // in Solve, the notice offers Learn, which fits a topic better
+    await user.click(screen.getByRole("button", { name: "Switch to Learn a topic" }));
+    expect(screen.getByRole("button", { name: "Learn a topic" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: "Switch to Learn a topic" })).toBeNull();
+    expect(screen.getByText(/The tutor will teach it/)).toBeInTheDocument();
   });
 
   it("shows what to do when the photo has no question, and asks without a photo id", async () => {
@@ -119,7 +145,11 @@ describe("asking with a photo", () => {
     await user.type(screen.getByLabelText("Your question"), "Solve 3x = 9");
     await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
     await screen.findByRole("button", { name: "Hint" });
-    expect(bodyOf("/sessions")).toEqual({ question: "Solve 3x = 9", subject: "maths" });
+    expect(bodyOf("/sessions")).toEqual({
+      question: "Solve 3x = 9",
+      subject: "maths",
+      mode: "solve",
+    });
   });
 
   it("removing the photo clears the text it put in the box", async () => {

@@ -5,7 +5,7 @@ import { Transcript } from "../../components/Transcript";
 import { formatTime } from "../../format";
 import { MathText } from "../../MathText";
 import type { SessionDetail } from "../../types";
-import { STATUS_LABEL } from "../student/HomePage";
+import { SessionPill } from "../student/HomePage";
 
 /** Read-only view of a child's session. The API leaves out turns flagged as safety concerns. */
 export function ChildSessionPage() {
@@ -28,10 +28,10 @@ export function ChildSessionPage() {
         ← Back to report
       </Link>
       <section className="panel question">
-        <span className="who">Question</span>
+        <span className="who">{session.mode === "learn" ? "Learn chat" : "Question"}</span>
         <MathText text={session.question} />
         <p className="row small muted">
-          <span className={`pill ${session.status}`}>{STATUS_LABEL[session.status]}</span>
+          <SessionPill session={session} />
           <span>{formatTime(session.created_at)}</span>
         </p>
       </section>

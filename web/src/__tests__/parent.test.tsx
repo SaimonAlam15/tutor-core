@@ -42,6 +42,8 @@ const report: ChildReport = {
   hints_used: 4,
   attempts: 5,
   topics: [{ topic: "linear equations", sessions: 3, solved: 2 }],
+  learn_sessions: 0,
+  explored_topics: [],
   by_day: [
     { day: "2026-12-16", sessions: 1 },
     { day: "2026-12-17", sessions: 2 },
@@ -176,6 +178,20 @@ describe("parent app", () => {
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Last 30 days" }));
     expect(await screen.findByText("9")).toBeInTheDocument();
+  });
+
+  it("lists topics explored in Learn chats separately", async () => {
+    const learnChat = { ...summary, id: "l1", mode: "learn", question: "What are fractions?" };
+    asParent((url) =>
+      url.startsWith("/parents/me/children/c1/report")
+        ? [200, { ...report, learn_sessions: 2, explored_topics: ["fractions", "angles"], recent: [learnChat] }]
+        : [404, {}],
+    );
+    renderAt("/child/c1");
+    expect(await screen.findByText("Topics explored")).toBeInTheDocument();
+    expect(screen.getByText(/opened 2 Learn chats to understand/)).toBeInTheDocument();
+    expect(screen.getByText("angles")).toBeInTheDocument();
+    expect(screen.getByText("Learn")).toHaveClass("pill", "learn"); // the recent chat's pill
   });
 
   it("shows a child's session read-only", async () => {

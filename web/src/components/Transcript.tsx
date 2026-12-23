@@ -9,6 +9,7 @@ import type { TurnView } from "../types";
 export function studentBubble(turn: TurnView, prev: TurnView | undefined): string | null {
   switch (turn.action) {
     case "answer":
+    case "message": // Learn: what the student said next
       return turn.student_input;
     case "explain":
       return `Can you explain it ${turn.student_input ?? "differently"}?`;

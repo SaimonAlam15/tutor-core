@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { formatTime } from "../../format";
 import type { ChildReport } from "../../types";
-import { STATUS_LABEL } from "../student/HomePage";
+import { SessionPill } from "../student/HomePage";
 
 const PERIODS = [7, 30, 90];
 
@@ -119,6 +119,25 @@ export function ChildPage() {
         </section>
       )}
 
+      {report.learn_sessions > 0 && (
+        <section className="panel">
+          <h2>Topics explored</h2>
+          <p className="small muted">
+            {report.display_name} opened {plural(report.learn_sessions, "Learn chat")} to understand
+            a topic, not just solve a problem.
+          </p>
+          {report.explored_topics.length > 0 && (
+            <ul className="chips plain">
+              {report.explored_topics.map((t) => (
+                <li key={t} className="pill learn">
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <h2>Recent questions</h2>
       {report.recent.length === 0 ? (
         <p className="muted">No questions in this period.</p>
@@ -129,7 +148,7 @@ export function ChildPage() {
               <Link to={`/child/${childId}/s/${s.id}`} className="flag-card">
                 <p className="quote clamp">{s.question}</p>
                 <div className="row small muted">
-                  <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status]}</span>
+                  <SessionPill session={s} />
                   <span>{formatTime(s.created_at)}</span>
                 </div>
               </Link>

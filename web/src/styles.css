@@ -138,6 +138,12 @@ a.button.primary { background: var(--blue); color: #fff; }
 /* "usually covered later" line on an above-level question: friendly, not a warning */
 .level-note { background: #fff8e1; border: 1px solid #f3d98b; border-left: 4px solid #e0a800; border-radius: 12px; padding: 12px 14px; }
 .level-note-tag { display: inline-block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #8a6100; margin-bottom: 2px; }
+.pill.learn { background: #ece3f7; }
+.mode-switch { margin: 8px 0 12px; }
+.mode-switch .segmented button { min-height: 36px; padding: 6px 12px; }
+.mode-switch .segmented button.active:disabled { opacity: 1; cursor: default; }
+.mode-switch p { margin: 6px 0 0; }
+.handoff { display: flex; justify-content: flex-start; margin: 4px 0 12px; }
 
 /* --- photo of a question (home ask box) --- */
 .photo-picker { margin: 8px 0; }
@@ -152,3 +158,6 @@ label.photo-button.disabled { opacity: 0.5; cursor: default; }
 .photo-preview img { max-height: 120px; max-width: 50%; border-radius: 8px; border: 1px solid var(--border); }
 .photo-read { margin-top: 8px; }
 .photo-read .math-text { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
+.mode-pick { margin: 4px 0 8px; }
+.mode-pick button { min-height: 40px; }
+.notice button.link { display: inline; width: auto; margin: 0; padding: 0; min-height: 0; color: var(--blue); text-decoration: underline; }
