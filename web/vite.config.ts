@@ -2,11 +2,11 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { API_PATHS } from "./src/apiPaths";
 
 // The PWA is served under /app/ by FastAPI (same site as the API, so the refresh cookie works).
 // In dev, Vite serves it and forwards API paths to uvicorn on port 8001.
 const API = "http://localhost:8001";
-const apiPaths = ["/auth", "/admin", "/sessions", "/students", "/parents", "/invites", "/reports"];
 
 export default defineConfig({
   base: "/app/",
@@ -27,14 +27,14 @@ export default defineConfig({
       workbox: {
         // never cache API responses: flags and sessions are sensitive and must be fresh
         navigateFallback: "/app/index.html",
-        navigateFallbackDenylist: [/^\/(auth|admin|sessions|students|parents|invites|reports)\//],
+        navigateFallbackDenylist: API_PATHS.map((p) => new RegExp(`^${p}/`)),
         runtimeCaching: [],
       },
     }),
   ],
   server: {
     port: 5173,
-    proxy: Object.fromEntries(apiPaths.map((p) => [p, { target: API, changeOrigin: false }])),
+    proxy: Object.fromEntries(API_PATHS.map((p) => [p, { target: API, changeOrigin: false }])),
   },
   test: {
     environment: "jsdom",
