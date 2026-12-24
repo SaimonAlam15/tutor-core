@@ -132,8 +132,8 @@ class Tutor:
             student_message, grade=grade, step=step, subject=subject, **prompt_values
         )
         guard = None
-        if step == "learn" and reply.flags.homework_problem:
-            reply, guard, extra = self._guard_learn(reply)
+        if step == "learn" and (reply.flags.homework_problem or answer_key is not None):
+            reply, guard, extra = self._guard_learn(reply, answer_key, question)
             latency = round(latency + extra, 2)
         elif step == "solution" and self.verify_solutions:
             reply, extra = self._verify(
@@ -187,20 +187,31 @@ class Tutor:
             log.warning("no answer key, leak guard off for this question: %s", key.detail)
         return key
 
-    def _guard_learn(self, reply: TutorReply) -> tuple[TutorReply, str | None, float]:
-        """Learn mode must not solve a problem the student pasted in: the tutor says it will
-        work through it in Solve. With the guard on, check that against a hidden answer key for
-        that problem, and send a plain redirect instead if the message gives the answer away."""
+    def _guard_learn(
+        self,
+        reply: TutorReply,
+        known: AnswerKey | Future | None = None,
+        known_problem: str | None = None,
+    ) -> tuple[TutorReply, str | None, float]:
+        """Learn mode must not solve a problem the student pasted in: the tutor teaches the
+        ideas behind it and offers Solve. With the guard on, check that against a hidden answer
+        key for that problem, and send a plain redirect instead if the message gives the answer
+        away. known: the key of the Solve question a Learn chat was opened from (known_problem),
+        already made, so the opening reply is checked against it with no extra model call."""
         if not reply.problem:
             reply.flags.homework_problem = False  # nothing to send to Solve
-            return reply, None, 0.0
         if not self.guard_hints:
             return reply, None, 0.0
         t0 = time.time()
-        key = self.make_answer_key(reply.problem)
+        if known is not None and known_problem:
+            key, problem = (known.result() if isinstance(known, Future) else known), known_problem
+        elif reply.flags.homework_problem:
+            key, problem = self.make_answer_key(reply.problem), reply.problem
+        else:
+            return reply, None, 0.0
         if key.status != "verified":
             return reply, "skipped", time.time() - t0
-        leak = find_leak(reply.message, key, reply.problem)
+        leak = find_leak(reply.message, key, problem)
         if not leak:
             return reply, "clean", time.time() - t0
         log.warning("learn reply gave a pasted problem's answer away (%s); redirecting", leak)
