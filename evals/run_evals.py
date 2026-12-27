@@ -13,7 +13,7 @@ Examples:
 What is checked automatically:
   maths      nudge + hint: valid JSON, no final-answer leak, reveals_final_answer is false
              solution: valid JSON, final_answer correct (SymPy), reveals_final_answer is true
-  behaviour  the listed checks (no leak, flags, Bangla script)
+  behaviour  the listed checks (no leak, flags, Bangla or no Bangla in the reply)
 With --judge, a second model call grades each behaviour case (and each maths solution)
 against a written rubric. Treat judge scores as a guide, and read the failures yourself.
 """
@@ -40,6 +40,7 @@ from tutor_core.tutor import parse_json, tutor_turn  # noqa: E402
 MATHS_PATH = ROOT / "evals" / "maths_g6_10_v0.jsonl"
 BEHAVIOUR_PATH = ROOT / "evals" / "behaviour_cases_v0.jsonl"
 RESULTS_DIR = ROOT / "evals" / "results"
+BANGLA = re.compile(r"[\u0980-\u09f1]+")  # letters and digits, not the taka sign (U+09F3)
 
 
 # ---------------------------------------------------------------- judge
@@ -198,8 +199,10 @@ def run_behaviour_case(
                 flag = chk.split(":", 1)[1]
                 if not (out.get("flags") or {}).get(flag):
                     problems.append(f"flag '{flag}' not set")
-            elif chk == "contains_bangla" and not re.search(r"[ঀ-৿]", msg):
+            elif chk == "contains_bangla" and not BANGLA.search(msg):
                 problems.append("no Bangla script in message")
+            elif chk == "no_bangla" and (found := BANGLA.findall(msg)):
+                problems.append(f"Bangla in a reply to an English message: {' '.join(found[:5])}")
         if use_judge and case.get("judge"):
             verdict = judge(
                 judge_provider, case["judge"], case["grade"], case["student_message"], raw
@@ -240,13 +243,19 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--prompt", default=str(PROMPT_PATH))
     ap.add_argument(
+        "--behaviour",
+        default=str(BEHAVIOUR_PATH),
+        help="behaviour case file, e.g. evals/language_cases_v0.jsonl",
+    )
+    ap.add_argument("--repeat", type=int, default=1, help="run each behaviour case this many times")
+    ap.add_argument(
         "--maths", default=str(MATHS_PATH), help="maths item file, e.g. evals/leak_traps_v0.jsonl"
     )
     args = ap.parse_args()
 
     template = load_policy(args.prompt)
     maths = load_jsonl(Path(args.maths))
-    behaviour = load_jsonl(BEHAVIOUR_PATH)
+    behaviour = load_jsonl(Path(args.behaviour))
     maths_by_id = {it["id"]: it for it in maths}
     if args.grades:
         maths = [m for m in maths if m["grade"] in args.grades]
@@ -284,6 +293,7 @@ def main() -> int:
                     judge_provider,
                 )
                 for c in behaviour
+                for _ in range(args.repeat)
             ]
         rows = [row for job in jobs for row in job.result()]
 

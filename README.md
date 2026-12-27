@@ -29,6 +29,8 @@ evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
   behaviour_cases_v0.jsonl  13 behaviour tests (answer begging, worksheet dumps, off-topic,
                             explain-my-way, Bangla, mistakes, exam cheating, wellbeing, ...)
+  language_cases_v0.jsonl   17 reply-language tests: English chats get no Bangla, Bangla and mixed ones
+                            do; run with --only behaviour --behaviour evals/language_cases_v0.jsonl
   verify_answers.py         recomputes every dataset answer with SymPy
   leak_traps_v0.jsonl       8 questions where the natural hint writes the answer (HCF, LCM,
                             factor pairs, ...); run with --maths evals/leak_traps_v0.jsonl
