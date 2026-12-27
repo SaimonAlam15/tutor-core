@@ -654,3 +654,53 @@ describe("learn mode", () => {
     expect(calls.filter((c) => c.init?.method === "POST" && c.url.startsWith("/sessions"))).toEqual([]);
   });
 });
+
+describe("learn replies while they're written", () => {
+  it("shows the pieces as they arrive, then the finished chat", async () => {
+    const learnSession: SessionDetail = {
+      ...session,
+      id: "l7",
+      mode: "learn",
+      question: "What are angles?",
+      attempts_left: 0,
+      turns: [turn(0, "start", null, reply("learn", "Angles measure turns."))],
+    };
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        if (url === "/auth/refresh") return new Response(JSON.stringify({ access_token: token("student") }));
+        if (url === "/sessions" && init?.method === "POST") {
+          const enc = new TextEncoder();
+          const body = new ReadableStream({
+            async start(c) {
+              c.enqueue(enc.encode('{"type": "delta", "text": "Angles measure"}\n'));
+              await gate;
+              c.enqueue(enc.encode('{"type": "delta", "text": " turns."}\n'));
+              c.enqueue(enc.encode(JSON.stringify({ type: "done", status: 201, body: learnSession }) + "\n"));
+              c.close();
+            },
+          });
+          return new Response(body, { headers: { "Content-Type": "application/x-ndjson" } });
+        }
+        if (url === "/sessions") return new Response("[]");
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    renderAt("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Learn a topic" }));
+    await user.type(screen.getByLabelText("Your question"), "What are angles?");
+    await user.click(screen.getByRole("button", { name: "Ask the tutor" }));
+
+    expect(await screen.findByText("Angles measure")).toBeInTheDocument(); // before it's done
+    const post = calls.find((c) => c.url === "/sessions" && c.init?.method === "POST")!;
+    expect((post.init!.headers as Record<string, string>).Accept).toBe("application/x-ndjson");
+    release();
+    expect(await screen.findByText("You asked")).toBeInTheDocument();
+    expect(screen.getByText("Angles measure turns.")).toBeInTheDocument();
+    localStorage.clear();
+  });
+});

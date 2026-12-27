@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, replace
 
@@ -11,6 +12,7 @@ from pydantic import ValidationError
 
 from tutor_core.guard import AnswerKey, find_leak, make_answer_key
 from tutor_core.providers import Provider
+from tutor_core.streaming import HoldBack
 from tutor_core.tutor import tutor_turn
 from tutor_core.usage import UsageMeter, metered
 from tutor_core.verify import answer_matches, verify_solution
@@ -119,6 +121,8 @@ class Tutor:
         answer_key: AnswerKey | Future | None = None,
         student_has_answer: bool = False,
         student_answer: str | None = None,
+        on_text: Callable[[str], None] | None = None,
+        problem_checked: bool = False,
         **prompt_values,
     ) -> TurnResult:
         """prompt_values: board, hints_given, attempts, interests, language, style_request,
@@ -127,10 +131,31 @@ class Tutor:
         student_message). answer_key: the question's hidden key (or a Future of one) for the
         leak guard; student_has_answer: skip the guard (they've solved it or seen the solution).
         student_answer: check_feedback only, what the student typed: with a key, the app checks
-        it before the tutor may call it correct."""
+        it before the tutor may call it correct.
+        on_text: learn step only, show the message while it is written (each new piece). With a
+        known answer key, text only goes out once it has been checked for a leak. Text also waits
+        unless the reply first says the student sent no specific problem (a problem gets the
+        full check below); problem_checked: skip that wait, because the problem is the one the
+        known key is for (a Learn chat's opening, from a Solve question)."""
+        held = None
+        if on_text is not None and step != "learn":
+            on_text = None  # other steps go through checks that can rewrite the whole reply
+        if on_text is not None and answer_key is not None and self.guard_hints and question:
+            key = answer_key.result() if isinstance(answer_key, Future) else answer_key
+            if key.status == "verified":
+                held = HoldBack(on_text, lambda text: bool(find_leak(text, key, question)))
+                on_text = held.feed
         reply, latency = self._call(
-            student_message, grade=grade, step=step, subject=subject, **prompt_values
+            student_message,
+            grade=grade,
+            step=step,
+            subject=subject,
+            on_text=on_text,
+            no_problem_first=not (held is not None and problem_checked),
+            **prompt_values,
         )
+        if held is not None:
+            held.finish()
         guard = None
         if step == "learn" and (reply.flags.homework_problem or answer_key is not None):
             reply, guard, extra = self._guard_learn(reply, answer_key, question)
@@ -286,13 +311,23 @@ class Tutor:
         return reply, "fallback", time.time() - t0
 
     def _call(
-        self, student_message: str, *, grade: int, step: str, subject: str, **prompt_values
+        self,
+        student_message: str,
+        *,
+        grade: int,
+        step: str,
+        subject: str,
+        on_text: Callable[[str], None] | None = None,
+        no_problem_first: bool = False,
+        **prompt_values,
     ) -> tuple[TutorReply, float]:
         try:
             result = tutor_turn(
                 self.provider,
                 self.policy,
                 student_message,
+                on_text=on_text,
+                no_problem_first=no_problem_first,
                 grade=grade,
                 step=step,
                 subject=subject,

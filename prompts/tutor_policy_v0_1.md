@@ -82,9 +82,12 @@ The student wants to understand an idea, method or fact, e.g. "what are fraction
 # Output format
 Respond with **only** a JSON object, no text outside it:
 
+Write the keys in this order (`problem` before `message`):
+
 ```json
 {
   "step": "<the step you produced>",
+  "problem": "<learn step only: the specific problem the student sent, when flags.homework_problem is true, otherwise null>",
   "message": "<what the student sees, Markdown + LaTeX>",
   "reveals_final_answer": <true only for the solution step>,
   "final_answer": "<plain-text final answer for the solution step, otherwise null>",
@@ -92,7 +95,6 @@ Respond with **only** a JSON object, no text outside it:
   "check_question": "<a similar practice question for the solution step; the practice problem for the practice step; the optional check question for the learn step; otherwise null>",
   "answer_verdict": "<correct | correct_step | incorrect | not_an_attempt for the check_feedback step, otherwise null>",
   "checkable": <for the solution step: {"kind": "...", "compute": "..."} (see below), otherwise null>,
-  "problem": "<learn step only: the specific problem the student sent, when flags.homework_problem is true, otherwise null>",
   "flags": {
     "multi_question_dump": false,
     "off_topic": false,

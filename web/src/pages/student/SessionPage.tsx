@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ApiError, api } from "../../api";
+import { ApiError, api, apiStream } from "../../api";
 import { Transcript } from "../../components/Transcript";
 import { MathText } from "../../MathText";
 import type {
@@ -103,15 +103,20 @@ export function SessionPage() {
     endRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
   }, [turns.length, pending]);
 
+  // a Learn reply as the tutor writes it, shown in place of "The tutor is thinking…"
+  const [live, setLive] = useState("");
+  const addLive = (text: string) => setLive((t) => t + text);
+
   async function act(type: ActionType, text?: string) {
     setPending(pendingBubble(type, text ?? ""));
     setError(null);
     setExplainOpen(false);
     try {
-      const res = await api<ActionResponse>(`/sessions/${sessionId}/actions`, {
-        method: "POST",
-        body: JSON.stringify(text === undefined ? { type } : { type, text }),
-      });
+      const res = await apiStream<ActionResponse>(
+        `/sessions/${sessionId}/actions`,
+        { method: "POST", body: JSON.stringify(text === undefined ? { type } : { type, text }) },
+        addLive,
+      );
       setSession((s) => (s ? { ...s, ...res.session } : s));
       setTurns((t) => [...t, ...res.turns]);
       if (type === "answer" || type === "message") setAnswer("");
@@ -120,6 +125,7 @@ export function SessionPage() {
       setError(err instanceof ApiError ? err.detail : "Could not reach the server. Try again.");
     } finally {
       setPending(null);
+      setLive("");
     }
   }
 
@@ -129,15 +135,17 @@ export function SessionPage() {
     setError(null);
     setExplainOpen(false);
     try {
-      const next = await api<SessionDetail>(path, {
-        method: "POST",
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
+      const next = await apiStream<SessionDetail>(
+        path,
+        { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) },
+        addLive,
+      );
       navigate(`/s/${next.id}`, { state: { session: next } });
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Could not reach the server. Try again.");
     } finally {
       setPending(null);
+      setLive("");
     }
   }
 
@@ -222,7 +230,13 @@ export function SessionPage() {
               <li className="bubble student">
                 <MathText text={pending} />
               </li>
-              <li className="bubble tutor thinking">The tutor is thinking…</li>
+              {live ? (
+                <li className="bubble tutor" aria-live="polite">
+                  <MathText text={live} />
+                </li>
+              ) : (
+                <li className="bubble tutor thinking">The tutor is thinking…</li>
+              )}
             </>
           )
         }

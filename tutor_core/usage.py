@@ -64,6 +64,11 @@ class MeteredProvider(Provider):
         t0 = time.time()
         return self._record(system, user, self.inner.complete_with_usage(system, user), t0)
 
+    def stream_with_usage(self, system: str, user: str, on_text) -> Completion:
+        t0 = time.time()
+        out = self.inner.stream_with_usage(system, user, on_text)
+        return self._record(system, user, out, t0)
+
     def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
         t0 = time.time()
         out = self.inner.complete_with_image(system, user, image)
