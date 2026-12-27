@@ -10,6 +10,7 @@ Learn gets the ideas behind it explained, never solved, plus an offer of Solve
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session, object_session
 
 from tutor_core.guard import AnswerKey
 from tutor_core.learn import learn_message
+from tutor_core.streaming import LOOKS_LIKE_A_PROBLEM
 from tutor_core.usage import UsageMeter
 
 from ..students.models import Student
@@ -35,6 +37,9 @@ if TYPE_CHECKING:
 
 class SessionNotFound(Exception):
     pass
+
+
+OnText = Callable[[str], None]  # gets each new piece of a reply's message as it's written
 
 
 class ActionNotAllowed(Exception):
@@ -69,10 +74,15 @@ def check_daily_limit(db: Session, student: Student, limit: int, timezone: str) 
 
 
 def start_session(
-    db: Session, tutor: Tutor, student: Student, data: StartSessionRequest
+    db: Session,
+    tutor: Tutor,
+    student: Student,
+    data: StartSessionRequest,
+    on_text: OnText | None = None,
 ) -> QuestionSession:
     """Raises SessionNotFound if from_session_id isn't one of the student's sessions, and
-    PhotoReadNotFound if photo_read_id isn't this student's unused photo reading."""
+    PhotoReadNotFound if photo_read_id isn't this student's unused photo reading.
+    on_text: show a Learn chat's opening reply while it is written (see _stream_ok)."""
     source = get_session(db, data.from_session_id, student) if data.from_session_id else None
     photo_read = None
     if data.photo_read_id is not None:
@@ -84,7 +94,15 @@ def start_session(
     tutor = tutor.with_meter(UsageMeter())
     mode = SessionMode(data.mode)  # the student's choice: no model call picks it
     return _start(
-        db, tutor, student, data.question, data.subject, mode, source, photo_read=photo_read
+        db,
+        tutor,
+        student,
+        data.question,
+        data.subject,
+        mode,
+        source,
+        photo_read=photo_read,
+        on_text=on_text,
     )
 
 
@@ -124,7 +142,11 @@ def start_practice(
 
 
 def start_learning(
-    db: Session, tutor: Tutor, student: Student, session_id: uuid.UUID
+    db: Session,
+    tutor: Tutor,
+    student: Student,
+    session_id: uuid.UUID,
+    on_text: OnText | None = None,
 ) -> QuestionSession:
     """Solve -> Learn: a Learn chat about the topic of a Solve question. The tutor gets the
     question as context but is told not to solve it, so this can't get round the ladder."""
@@ -137,7 +159,14 @@ def start_learning(
     tutor = tutor.with_meter(UsageMeter())
     if source.learn_instead:  # it was a topic all along: carry it over as the opening message
         return _start(
-            db, tutor, student, source.question, source.subject, SessionMode.LEARN, source
+            db,
+            tutor,
+            student,
+            source.question,
+            source.subject,
+            SessionMode.LEARN,
+            source,
+            on_text=on_text,
         )
     # the Solve question's key is already made: the opening reply is checked against it for a
     # leak, so no new answer key call is needed (it added about 2 s to every switch)
@@ -171,6 +200,7 @@ def start_learning(
         source,
         first=context,
         known_key=known,
+        on_text=on_text,
     )
 
 
@@ -191,6 +221,7 @@ def _start(
     photo_read: LLMCall | None = None,
     opening: TurnResult | None = None,
     known_key: AnswerKey | None = None,
+    on_text: OnText | None = None,
 ) -> QuestionSession:
     """tutor must already have a meter. first: the model's message for the opening Learn reply,
     if it isn't just the question. opening: a Solve session's first reply, already made (a
@@ -228,6 +259,7 @@ def _start(
                 message=first or question,
                 answer_key=known_key,
                 question=source.question if known_key is not None and source else None,
+                on_text=on_text if known_key or _stream_ok(first or question) else None,
             )
         elif opening is not None:
             first_turn = _record(
@@ -283,6 +315,7 @@ def take_action(
     student: Student,
     session_id: uuid.UUID,
     action: ActionRequest,
+    on_text: OnText | None = None,
 ) -> tuple[QuestionSession, list[SessionTurn]]:
     """Runs the tutor step(s) for one student action. Commits only at the end: if a model call
     fails, the request's database session closes uncommitted, nothing is saved, and the student
@@ -303,7 +336,7 @@ def take_action(
 
     tutor = tutor.with_meter(UsageMeter())
     try:
-        new = _act(qs, tutor, rules, action)
+        new = _act(qs, tutor, rules, action, on_text)
     except TutorError:
         _save_failed_usage(db, tutor, student.id, session_id=qs.id)
         raise
@@ -312,7 +345,11 @@ def take_action(
 
 
 def _act(
-    qs: QuestionSession, tutor: Tutor, rules: LadderRules, action: ActionRequest
+    qs: QuestionSession,
+    tutor: Tutor,
+    rules: LadderRules,
+    action: ActionRequest,
+    on_text: OnText | None = None,
 ) -> list[SessionTurn]:
     new: list[SessionTurn] = []
     if action.type == "message":  # Learn
@@ -325,6 +362,7 @@ def _act(
                 step="learn",
                 message=_learn_history(qs, action.text),
                 check_due=check_due(qs),
+                on_text=on_text if _stream_ok(action.text) else None,
             )
         )
 
@@ -439,6 +477,7 @@ def _run(
     answer_key: AnswerKey | Future | None = None,
     check_due: bool = False,
     question: str | None = None,
+    on_text: OnText | None = None,
 ) -> SessionTurn:
     """question: the problem the guard checks against, if it isn't the session's question."""
     if answer_key is None and qs.answer_key_status is not None:
@@ -450,7 +489,16 @@ def _run(
         answer_key = pool.submit(tutor.make_answer_key, qs.question)
     try:
         result = _step(
-            qs, tutor, step, message, student_input, style_request, answer_key, check_due, question
+            qs,
+            tutor,
+            step,
+            message,
+            student_input,
+            style_request,
+            answer_key,
+            check_due,
+            question,
+            on_text,
         )
     finally:
         if pool is not None:
@@ -471,6 +519,7 @@ def _step(
     answer_key: AnswerKey | Future | None,
     check_due: bool,
     question: str | None,
+    on_text: OnText | None = None,
 ) -> TurnResult:
     return tutor.step(
         message,
@@ -488,7 +537,16 @@ def _step(
         language=qs.language,
         style_request=style_request,
         check_due=check_due,
+        on_text=on_text,
     )
+
+
+def _stream_ok(student_text: str) -> bool:
+    """A Learn reply is shown while it's written only when nothing in it needs checking first.
+    A message that may hold a specific problem (a digit or "=") gets the leak guard, which
+    needs the whole reply, so that one waits. (A Learn chat opened from a Solve question streams
+    too: its reply is checked against that question's key as it arrives.)"""
+    return not LOOKS_LIKE_A_PROBLEM.search(student_text)
 
 
 def _record(

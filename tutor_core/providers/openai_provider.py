@@ -21,6 +21,25 @@ class OpenAIProvider(Provider):
         )
         return Completion(resp.choices[0].message.content or "", _usage(resp))
 
+    def stream_with_usage(self, system: str, user: str, on_text) -> Completion:
+        stream = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            response_format={"type": "json_object"},
+            stream=True,
+            stream_options={"include_usage": True},  # a last chunk carries the token counts
+        )
+        parts, usage = [], None
+        for chunk in stream:
+            if chunk.usage is not None:
+                usage = _usage(chunk)
+            for choice in chunk.choices:
+                text = choice.delta.content
+                if text:
+                    parts.append(text)
+                    on_text(text)
+        return Completion("".join(parts), usage)
+
     def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
         url = f"data:{image.media_type};base64,{base64.b64encode(image.data).decode()}"
         resp = self.client.chat.completions.create(

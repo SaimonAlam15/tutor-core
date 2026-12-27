@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -54,6 +55,15 @@ class Provider:
         if type(self).complete is Provider.complete:
             raise NotImplementedError
         return Completion(self.complete(system, user))
+
+    def stream_with_usage(
+        self, system: str, user: str, on_text: Callable[[str], None]
+    ) -> Completion:
+        """Like complete_with_usage, calling on_text with each piece of the raw reply as it
+        arrives. Providers that can't stream send the whole reply as one piece at the end."""
+        out = self.complete_with_usage(system, user)
+        on_text(out.text)
+        return out
 
     def complete_with_image(self, system: str, user: str, image: Image) -> Completion:
         """One call with a picture after the user text. Only vision-capable providers have it."""

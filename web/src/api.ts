@@ -124,3 +124,61 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) throw new ApiError(res.status, await detailOf(res));
   return (await res.json()) as T;
 }
+
+const STREAM_TYPE = "application/x-ndjson";
+
+/** Like api(), for endpoints that can stream a Learn reply while it's written (see
+ * STREAMING in app/sessions/router.py): onText gets each new piece of the tutor's message,
+ * and the promise ends with the usual response body. A reply that isn't streamed arrives
+ * whole at the end, so callers can always use this. */
+export async function apiStream<T>(
+  path: string,
+  init: RequestInit,
+  onText: (text: string) => void,
+): Promise<T> {
+  const send = () =>
+    fetch(path, {
+      ...init,
+      credentials: "same-origin",
+      headers: {
+        Accept: STREAM_TYPE,
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...init.headers,
+      },
+    });
+  let res = await send();
+  if (res.status === 401 && (await refresh())) res = await send();
+  if (res.status === 401) setAccessToken(null);
+  if (!res.ok) throw new ApiError(res.status, await detailOf(res));
+  if (!(res.headers.get("content-type") ?? "").startsWith(STREAM_TYPE)) {
+    return (await res.json()) as T; // an answer in one piece
+  }
+
+  let result: { body: T } | null = null;
+  const handle = (line: string) => {
+    if (!line.trim()) return;
+    const msg = JSON.parse(line);
+    if (msg.type === "delta") onText(msg.text);
+    else if (msg.type === "done") result = { body: msg.body as T };
+    else throw new ApiError(msg.status ?? 500, msg.detail ?? "Something went wrong.");
+  };
+  const reader = res.body?.getReader();
+  if (!reader) {
+    (await res.text()).split("\n").forEach(handle);
+  } else {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      lines.forEach(handle);
+      if (done) break;
+    }
+    handle(buffer);
+  }
+  if (result === null) throw new ApiError(502, "The reply was cut off. Please try again.");
+  return (result as { body: T }).body;
+}

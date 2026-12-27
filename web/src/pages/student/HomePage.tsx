@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ApiError, api } from "../../api";
+import { ApiError, api, apiStream } from "../../api";
 import { MathQuestionInput } from "../../components/MathQuestionInput";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { formatTime } from "../../format";
@@ -40,6 +40,8 @@ export function HomePage() {
   // the photo was of a page explaining a topic, so the box asks to learn it
   const [photoTopic, setPhotoTopic] = useState(false);
   const [busy, setBusy] = useState(false);
+  // a Learn reply as the tutor writes it, shown under the box until the chat opens
+  const [live, setLive] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -55,15 +57,20 @@ export function HomePage() {
     setBusy(true);
     setError(null);
     try {
-      const session = await api<SessionDetail>("/sessions", {
-        method: "POST",
-        body: JSON.stringify({
-          question: question.trim(),
-          subject: "maths",
-          mode,
-          ...(photoReadId !== null ? { photo_read_id: photoReadId } : {}),
-        }),
-      });
+      setLive("");
+      const session = await apiStream<SessionDetail>(
+        "/sessions",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            question: question.trim(),
+            subject: "maths",
+            mode,
+            ...(photoReadId !== null ? { photo_read_id: photoReadId } : {}),
+          }),
+        },
+        (text) => setLive((t) => t + text),
+      );
       try {
         localStorage.setItem(MODE_KEY, mode);
       } catch {
@@ -180,6 +187,11 @@ export function HomePage() {
           <p className="error" role="alert">
             {error}
           </p>
+        )}
+        {busy && live && (
+          <div className="bubble tutor live-reply" aria-live="polite">
+            <MathText text={live} />
+          </div>
         )}
         <button type="submit" disabled={busy || !question.trim()}>
           {busy ? "The tutor is reading your message…" : "Ask the tutor"}
