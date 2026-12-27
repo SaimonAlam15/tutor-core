@@ -56,6 +56,9 @@ class CheckResult:
     detail: str = ""
 
 
+_SUPERSCRIPTS = str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789")
+
+
 def _latex_to_plain(s: str) -> str:
     """Turns LaTeX a model may copy from a question ($\\frac{3}{4}$, x \\le 4) into plain text."""
     s = re.sub(r"\$|\\[()\[\]]", "", s)
@@ -96,7 +99,9 @@ def _clean(text: str) -> str:
     s = s.replace("≤", "<=").replace("≥", ">=").replace("π", " pi ")
     s = re.sub(r"∛\s*(\d+(?:\.\d+)?)", r"((\1)**(1/3))", s)
     s = s.replace("−", "-").replace("×", "*").replace("÷", "/").replace("√", "sqrt")
-    s = s.replace("²", "^2").replace("³", "^3")  # x² + 2x -> x^2 + 2x
+    # x² + 2x -> x^(2) + 2x; 3.2 × 10⁻⁵ -> 3.2*10^(-5)
+    s = re.sub(r"[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: f"^({m.group(0).translate(_SUPERSCRIPTS)})", s)
+    s = re.sub(r"\|([^|]+)\|", r"Abs(\1)", s)  # |-3| -> Abs(-3)
     # standard form: 1.8 x 10^10 -> 1.8*10**10
     s = re.sub(r"(\d)\s*[xX*]\s*10\s*\^\s*\(?\s*(-?\d+)\s*\)?", r"\1*10**\2", s)
     s = re.sub(r"sqrt\s*(\d+)", r"sqrt(\1)", s)  # √2 -> sqrt(2)

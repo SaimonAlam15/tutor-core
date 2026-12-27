@@ -262,7 +262,7 @@ def verify_with_sympy(final_answer: str | None, checkable: dict | None) -> Verif
 # SymPy's parser evaluates what it is given, so a student's text is only parsed when it is
 # nothing but numbers, single letters, these words and maths signs. Anything else is "can't tell".
 _ANSWER_CHARS = re.compile(r"[0-9A-Za-zθ\s+\-*/^=.,;()<>±°%]+")
-_ANSWER_WORDS = {"or", "and", "sqrt", "pi"}
+_ANSWER_WORDS = {"or", "and", "sqrt", "pi", "Abs"}
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 MAX_ANSWER_CHARS = 200
 
