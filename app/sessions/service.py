@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session, object_session
 
 from tutor_core.guard import AnswerKey
 from tutor_core.learn import learn_message
-from tutor_core.streaming import LOOKS_LIKE_A_PROBLEM
 from tutor_core.usage import UsageMeter
 
 from ..students.models import Student
@@ -82,7 +81,7 @@ def start_session(
 ) -> QuestionSession:
     """Raises SessionNotFound if from_session_id isn't one of the student's sessions, and
     PhotoReadNotFound if photo_read_id isn't this student's unused photo reading.
-    on_text: show a Learn chat's opening reply while it is written (see _stream_ok)."""
+    on_text: show a Learn chat's opening reply while it is written (see Tutor.step)."""
     source = get_session(db, data.from_session_id, student) if data.from_session_id else None
     photo_read = None
     if data.photo_read_id is not None:
@@ -259,7 +258,9 @@ def _start(
                 message=first or question,
                 answer_key=known_key,
                 question=source.question if known_key is not None and source else None,
-                on_text=on_text if known_key or _stream_ok(first or question) else None,
+                on_text=on_text,
+                # opened from a Solve question: that question's key checks the text as it comes
+                opening_problem_checked=known_key is not None,
             )
         elif opening is not None:
             first_turn = _record(
@@ -362,7 +363,7 @@ def _act(
                 step="learn",
                 message=_learn_history(qs, action.text),
                 check_due=check_due(qs),
-                on_text=on_text if _stream_ok(action.text) else None,
+                on_text=on_text,
             )
         )
 
@@ -478,6 +479,7 @@ def _run(
     check_due: bool = False,
     question: str | None = None,
     on_text: OnText | None = None,
+    opening_problem_checked: bool = False,
 ) -> SessionTurn:
     """question: the problem the guard checks against, if it isn't the session's question."""
     if answer_key is None and qs.answer_key_status is not None:
@@ -499,6 +501,7 @@ def _run(
             check_due,
             question,
             on_text,
+            opening_problem_checked,
         )
     finally:
         if pool is not None:
@@ -520,6 +523,7 @@ def _step(
     check_due: bool,
     question: str | None,
     on_text: OnText | None = None,
+    opening_problem_checked: bool = False,
 ) -> TurnResult:
     return tutor.step(
         message,
@@ -538,15 +542,8 @@ def _step(
         style_request=style_request,
         check_due=check_due,
         on_text=on_text,
+        problem_checked=opening_problem_checked,
     )
-
-
-def _stream_ok(student_text: str) -> bool:
-    """A Learn reply is shown while it's written only when nothing in it needs checking first.
-    A message that may hold a specific problem (a digit or "=") gets the leak guard, which
-    needs the whole reply, so that one waits. (A Learn chat opened from a Solve question streams
-    too: its reply is checked against that question's key as it arrives.)"""
-    return not LOOKS_LIKE_A_PROBLEM.search(student_text)
 
 
 def _record(

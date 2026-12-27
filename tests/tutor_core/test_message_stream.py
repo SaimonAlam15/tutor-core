@@ -37,3 +37,19 @@ def test_holdback_shows_everything_when_clean():
         held.feed(c)
     held.finish()
     assert "".join(shown) == "All fine here."
+
+
+@pytest.mark.parametrize("size", [1, 4, 1000])
+@pytest.mark.parametrize(
+    ("reply", "shown"),
+    [
+        ({"step": "learn", "problem": None, "message": MESSAGE}, MESSAGE),
+        ({"step": "learn", "problem": "differentiate sin x", "message": MESSAGE}, ""),
+        ({"step": "learn", "message": MESSAGE, "problem": None}, ""),  # said too late
+        ({"step": "learn", "message": MESSAGE}, ""),
+    ],
+)
+def test_a_learn_reply_streams_only_after_saying_no_problem(size, reply, shown):
+    raw = json.dumps(reply)
+    stream = MessageStream(no_problem_first=True)
+    assert "".join(stream.feed(raw[i : i + size]) for i in range(0, len(raw), size)) == shown

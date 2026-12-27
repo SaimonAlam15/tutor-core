@@ -122,6 +122,7 @@ class Tutor:
         student_has_answer: bool = False,
         student_answer: str | None = None,
         on_text: Callable[[str], None] | None = None,
+        problem_checked: bool = False,
         **prompt_values,
     ) -> TurnResult:
         """prompt_values: board, hints_given, attempts, interests, language, style_request,
@@ -132,7 +133,10 @@ class Tutor:
         student_answer: check_feedback only, what the student typed: with a key, the app checks
         it before the tutor may call it correct.
         on_text: learn step only, show the message while it is written (each new piece). With a
-        known answer key, text only goes out once it has been checked for a leak."""
+        known answer key, text only goes out once it has been checked for a leak. Text also waits
+        unless the reply first says the student sent no specific problem (a problem gets the
+        full check below); problem_checked: skip that wait, because the problem is the one the
+        known key is for (a Learn chat's opening, from a Solve question)."""
         held = None
         if on_text is not None and step != "learn":
             on_text = None  # other steps go through checks that can rewrite the whole reply
@@ -147,6 +151,7 @@ class Tutor:
             step=step,
             subject=subject,
             on_text=on_text,
+            no_problem_first=not (held is not None and problem_checked),
             **prompt_values,
         )
         if held is not None:
@@ -313,6 +318,7 @@ class Tutor:
         step: str,
         subject: str,
         on_text: Callable[[str], None] | None = None,
+        no_problem_first: bool = False,
         **prompt_values,
     ) -> tuple[TutorReply, float]:
         try:
@@ -321,6 +327,7 @@ class Tutor:
                 self.policy,
                 student_message,
                 on_text=on_text,
+                no_problem_first=no_problem_first,
                 grade=grade,
                 step=step,
                 subject=subject,

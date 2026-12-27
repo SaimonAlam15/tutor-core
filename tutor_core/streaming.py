@@ -14,22 +14,22 @@ import re
 from collections.abc import Callable
 
 _START = re.compile(r'"message"\s*:\s*"')
+# the reply says no specific problem was sent: "problem": null, written before the message
+_NO_PROBLEM = re.compile(r'"problem"\s*:\s*null\b')
 _ESCAPES = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
-# a message that may hold a specific problem to work out: a digit, an equals sign, or a number
-# in words ("what is half of ten?")
-LOOKS_LIKE_A_PROBLEM = re.compile(
-    r"\d|=|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
-    r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|"
-    r"seventy|eighty|ninety|hundred|thousand|million|half|halves|third|quarter|twice|double|"
-    r"triple|percent|plus|minus|times|divided|squared|cubed|sum|product)\b",
-    re.I,
-)
 
 
 class MessageStream:
-    """feed(raw JSON chunk) -> the part of the "message" string that chunk completed."""
+    """feed(raw JSON chunk) -> the part of the "message" string that chunk completed.
 
-    def __init__(self) -> None:
+    no_problem_first: a Learn reply. The prompt has the model write "problem" before "message":
+    null when the student sent no specific problem, else the problem (which then gets the full
+    leak check, so it must not be shown early). Text only comes out once the reply has said
+    "problem": null ahead of its message; otherwise nothing comes out and the reply is shown
+    whole, after the check. The decision is the model's, the same one the check itself goes by."""
+
+    def __init__(self, *, no_problem_first: bool = False) -> None:
+        self._gated = no_problem_first
         self._raw = ""
         self._pos: int | None = None  # where the message string's next character is
         self.done = False
@@ -41,6 +41,9 @@ class MessageStream:
         if self._pos is None:
             m = _START.search(self._raw)
             if not m:
+                return ""
+            if self._gated and not _NO_PROBLEM.search(self._raw, 0, m.start()):
+                self.done = True  # a problem, or no "problem" key ahead of it: show nothing early
                 return ""
             self._pos = m.end()
         out, raw, i = [], self._raw, self._pos

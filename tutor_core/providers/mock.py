@@ -80,6 +80,7 @@ class MockProvider(Provider):
                 problem=latest.strip() if problem else None,
             )
             out["flags"]["homework_problem"] = bool(problem)
+            out = {"step": out.pop("step"), "problem": out.pop("problem"), **out}  # prompt order
         if step == "practice":
             out.update(message="Here's one to try:", check_question="Solve 2x + 3 = 11")
         if step == "check_feedback":
