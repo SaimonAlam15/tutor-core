@@ -131,6 +131,9 @@ def start_learning(
     source = get_session(db, session_id, student)
     if source.mode != SessionMode.SOLVE:
         raise ActionNotAllowed("this is already a Learn chat")
+    existing = other_mode_session_id(source)
+    if existing is not None:  # this question already has a Learn chat: reopen it, no new call
+        return get_session(db, existing, student)
     tutor = tutor.with_meter(UsageMeter())
     if source.learn_instead:  # it was a topic all along: carry it over as the opening message
         return _start(
@@ -659,5 +662,27 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
 
 def to_detail(qs: QuestionSession, rules: LadderRules) -> SessionDetail:
     return SessionDetail(
-        **to_summary(qs, rules).model_dump(), turns=[TurnView.model_validate(t) for t in qs.turns]
+        **to_summary(qs, rules).model_dump(),
+        turns=[TurnView.model_validate(t) for t in qs.turns],
+        other_mode_session_id=other_mode_session_id(qs),
+    )
+
+
+def other_mode_session_id(qs: QuestionSession) -> uuid.UUID | None:
+    """The chat this one was switched from, if it's in the other mode; otherwise the newest
+    chat switched to from this one in the other mode. None: a switch starts a new chat."""
+    db = object_session(qs)
+    if qs.from_session_id is not None:
+        source = db.get(QuestionSession, qs.from_session_id)
+        if source is not None and source.mode != qs.mode:
+            return source.id
+    return db.scalar(
+        select(QuestionSession.id)
+        .where(
+            QuestionSession.from_session_id == qs.id,
+            QuestionSession.student_id == qs.student_id,
+            QuestionSession.mode != qs.mode,
+        )
+        .order_by(QuestionSession.created_at.desc())
+        .limit(1)
     )

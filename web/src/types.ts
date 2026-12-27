@@ -122,6 +122,8 @@ export interface SessionSummary {
 
 export interface SessionDetail extends SessionSummary {
   turns: TurnView[];
+  // the same question's chat in the other mode: a switch reopens it instead of starting anew
+  other_mode_session_id?: string | null;
 }
 
 export interface ActionResponse {

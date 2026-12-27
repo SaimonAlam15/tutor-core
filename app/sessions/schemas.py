@@ -76,6 +76,10 @@ class SessionSummary(BaseModel):
 
 class SessionDetail(SessionSummary):
     turns: list[TurnView]
+    # the same question's chat in the other mode, if there is one: the Learn chat a Solve
+    # question was switched to, or the Solve question a Learn chat came from (and back). The
+    # app reopens it on a mode switch instead of starting another one
+    other_mode_session_id: uuid.UUID | None = None
 
 
 class ActionResponse(BaseModel):

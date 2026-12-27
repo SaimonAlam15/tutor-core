@@ -636,4 +636,21 @@ describe("learn mode", () => {
     expect(screen.getByText("You asked")).toBeInTheDocument();
     expect(calls.some((c) => c.url === "/sessions/s9/learn" && c.init?.method === "POST")).toBe(true);
   });
+
+  it("reopens the other mode's chat on a switch, with no new tutor reply", async () => {
+    const solveSide = { ...session, id: "s5", other_mode_session_id: "l5" };
+    const learnSide = { ...learnSession, id: "l5", other_mode_session_id: "s5", from_session_id: "s5" };
+    asStudent((url) => {
+      if (url === "/sessions/s5") return [200, solveSide];
+      if (url === "/sessions/l5") return [200, learnSide];
+      return [404, {}];
+    });
+    renderAt("/s/s5");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Learn a topic" }));
+    expect(await screen.findByText("Fractions describe parts of a whole.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Solve a problem" }));
+    expect(await screen.findByRole("button", { name: "Hint" })).toBeInTheDocument();
+    expect(calls.filter((c) => c.init?.method === "POST" && c.url.startsWith("/sessions"))).toEqual([]);
+  });
 });

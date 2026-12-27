@@ -301,3 +301,24 @@ def test_spin_offs_count_towards_the_daily_limit(client_for):
     learn = client.post("/sessions", json={"question": "What are primes?", "mode": "learn"})
     learn = learn.json()["id"]
     assert client.post(f"/sessions/{learn}/practice").status_code == 429
+
+
+def test_switching_back_and_forth_reopens_the_same_two_chats(client_for):
+    provider = PracticeProvider()  # a ScriptedProvider that can write a practice problem
+    client = client_for(provider)
+    solve = client.post("/sessions", json={"question": "Share 48 in the ratio 1:3"}).json()
+    assert solve["other_mode_session_id"] is None  # nothing to go back to yet
+
+    learn = client.post(f"/sessions/{solve['id']}/learn").json()
+    assert learn["other_mode_session_id"] == solve["id"]
+    assert client.get(f"/sessions/{solve['id']}").json()["other_mode_session_id"] == learn["id"]
+
+    calls = len(provider.calls)
+    again = client.post(f"/sessions/{solve['id']}/learn").json()  # e.g. an old screen
+    assert again["id"] == learn["id"] and len(provider.calls) == calls  # no new reply
+    assert len(client.get("/sessions").json()) == 2
+
+    practice = client.post(f"/sessions/{learn['id']}/practice").json()  # a new problem to try
+    assert practice["other_mode_session_id"] == learn["id"]
+    # the Learn chat still goes back to the question it came from
+    assert client.get(f"/sessions/{learn['id']}").json()["other_mode_session_id"] == solve["id"]
