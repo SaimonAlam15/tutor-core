@@ -69,7 +69,8 @@ export function SessionPage() {
   const navigate = useNavigate();
   // a new session is passed along, so its first reply shows without another request
   const passed = (location.state as { session?: SessionDetail } | null)?.session;
-  const [session, setSession] = useState<SessionSummary | null>(passed ?? null);
+  // a detail, so it knows the other mode's chat (an action's summary keeps that, see act)
+  const [session, setSession] = useState<SessionDetail | null>(passed ?? null);
   const [turns, setTurns] = useState<TurnView[]>(passed?.turns ?? []);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -111,7 +112,7 @@ export function SessionPage() {
         method: "POST",
         body: JSON.stringify(text === undefined ? { type } : { type, text }),
       });
-      setSession(res.session);
+      setSession((s) => (s ? { ...s, ...res.session } : s));
       setTurns((t) => [...t, ...res.turns]);
       if (type === "answer" || type === "message") setAnswer("");
       if (type === "explain") setStyle("");
@@ -141,6 +142,11 @@ export function SessionPage() {
   }
 
   function switchMode() {
+    // back to this question's chat in the other mode, as it was: no new tutor reply needed
+    if (session?.other_mode_session_id) {
+      navigate(`/s/${session.other_mode_session_id}`);
+      return;
+    }
     if (session?.mode === "learn")
       startNew(`/sessions/${sessionId}/practice`, null, "Give me a problem to try.");
     else
@@ -150,6 +156,11 @@ export function SessionPage() {
         // a topic sent to Solve moves over as it is; a problem's topic gets explained
         session?.learn_instead ? session.question : "Can you teach me the topic behind this?",
       );
+  }
+
+  /** Always a fresh practice problem, even when the Learn chat already has a Solve side. */
+  function newPractice() {
+    startNew(`/sessions/${sessionId}/practice`, null, "Give me a problem to try.");
   }
 
   function solveProblem(problem: string) {
@@ -305,7 +316,7 @@ export function SessionPage() {
             </button>
           )}
           {learn && (
-            <button className="secondary" disabled={busy} onClick={switchMode}>
+            <button className="secondary" disabled={busy} onClick={newPractice}>
               Give me a problem to try
             </button>
           )}

@@ -5,6 +5,7 @@ Learn chat gets the ideas behind it, never its solution, plus an offer of Solve.
 import json
 import re
 
+from app.sessions.service import PRACTICE_OPENING
 from app.tutoring.service import LEARN_REDIRECT
 from tests.fakes import ScriptedProvider, reply
 from tests.sessions.conftest import sign_in_new_student
@@ -198,8 +199,72 @@ def test_practice_turns_a_learn_chat_into_a_solve_problem(client_for):
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["mode"] == "solve" and body["question"] == "Solve 2x + 3 = 11"
-    assert body["from_session_id"] == learn and body["turns"][0]["step"] == "nudge"
+    (opening,) = body["turns"]
+    assert body["from_session_id"] == learn and opening["step"] == "practice"
+    assert opening["reply"]["message"] == PRACTICE_OPENING
     assert client.post(f"/sessions/{body['id']}/practice").status_code == 409  # not a Learn chat
+
+
+def _steps(provider):
+    return [re.search(r"Requested step: \*\*(\w+)\*\*", s).group(1) for s, _ in provider.calls]
+
+
+def test_a_practice_problem_waits_on_one_call_and_gets_its_key_later(client_for):
+    """Learn -> Solve used to wait on the practice call, then a nudge: now it's one call. The
+    leak guard's answer key is made alongside the student's first action instead."""
+    provider = PracticeProvider()
+    client = client_for(provider, guard_hints=True)
+    learn = client.post("/sessions", json={"question": "What is x?", "mode": "learn"}).json()
+    provider.calls.clear()
+
+    body = client.post(f"/sessions/{learn['id']}/practice").json()
+    assert _steps(provider) == ["practice"]
+    assert body["turns"][0]["reply"]["check_question"] is None  # it's the question now
+
+    provider.calls.clear()
+    client.post(f"/sessions/{body['id']}/actions", json={"type": "hint"})
+    assert sorted(_steps(provider)) == ["answer_key", "hint"]  # side by side
+    provider.calls.clear()
+    client.post(f"/sessions/{body['id']}/actions", json={"type": "hint"})
+    assert _steps(provider) == ["hint"]  # the key was kept
+
+
+class PracticeProvider(ScriptedProvider):
+    def complete(self, system, user):
+        if "Requested step: **practice**" in system:
+            self.calls.append((system, user))
+            return reply(step="practice", message="Here's one:", check_question="Solve 2x = 8")
+        if "Requested step: **answer_key**" in system:
+            self.calls.append((system, user))
+            return json.dumps({"final_answer": "x = 4", "kind": "equation", "compute": "4"})
+        return super().complete(system, user)
+
+
+class SolveThenLeakProvider(ScriptedProvider):
+    """A Solve question with a usable key, then a Learn reply on it that gives the answer."""
+
+    def complete(self, system, user):
+        if "Requested step: **answer_key**" in system:
+            self.calls.append((system, user))
+            return json.dumps(
+                {"final_answer": "36", "kind": "number", "compute": "Rational(15, 100) * 240"}
+            )
+        if "Requested step: **learn**" in system:
+            self.calls.append((system, user))
+            return reply(step="learn", message="Percent means out of 100, so 15% of 240 is 36.")
+        return super().complete(system, user)
+
+
+def test_learn_from_solve_checks_against_the_known_key_with_no_new_call(client_for):
+    provider = SolveThenLeakProvider()
+    client = client_for(provider, guard_hints=True)
+    solve = client.post("/sessions", json={"question": "What is 15% of 240?"}).json()["id"]
+    provider.calls.clear()
+
+    body = client.post(f"/sessions/{solve}/learn").json()
+
+    assert _steps(provider) == ["learn"]  # no answer key call: the Solve question's is reused
+    assert body["turns"][0]["reply"]["message"] == LEARN_REDIRECT
 
 
 def test_learn_from_a_solve_question_explains_its_topic(client_for):
@@ -236,3 +301,24 @@ def test_spin_offs_count_towards_the_daily_limit(client_for):
     learn = client.post("/sessions", json={"question": "What are primes?", "mode": "learn"})
     learn = learn.json()["id"]
     assert client.post(f"/sessions/{learn}/practice").status_code == 429
+
+
+def test_switching_back_and_forth_reopens_the_same_two_chats(client_for):
+    provider = PracticeProvider()  # a ScriptedProvider that can write a practice problem
+    client = client_for(provider)
+    solve = client.post("/sessions", json={"question": "Share 48 in the ratio 1:3"}).json()
+    assert solve["other_mode_session_id"] is None  # nothing to go back to yet
+
+    learn = client.post(f"/sessions/{solve['id']}/learn").json()
+    assert learn["other_mode_session_id"] == solve["id"]
+    assert client.get(f"/sessions/{solve['id']}").json()["other_mode_session_id"] == learn["id"]
+
+    calls = len(provider.calls)
+    again = client.post(f"/sessions/{solve['id']}/learn").json()  # e.g. an old screen
+    assert again["id"] == learn["id"] and len(provider.calls) == calls  # no new reply
+    assert len(client.get("/sessions").json()) == 2
+
+    practice = client.post(f"/sessions/{learn['id']}/practice").json()  # a new problem to try
+    assert practice["other_mode_session_id"] == learn["id"]
+    # the Learn chat still goes back to the question it came from
+    assert client.get(f"/sessions/{learn['id']}").json()["other_mode_session_id"] == solve["id"]

@@ -113,7 +113,14 @@ def start_practice(
     except TutorError:
         _save_failed_usage(db, tutor, student.id, session_id=source.id)
         raise
-    return _start(db, tutor, student, problem, source.subject, SessionMode.SOLVE, source)
+    # the tutor just wrote this problem, so it needs no nudge: the practice reply opens the
+    # session, and the switch waits on one model call instead of two (the answer key for the
+    # leak guard is made alongside the student's first action, see _run)
+    made.reply.message = PRACTICE_OPENING
+    made.reply.check_question = None
+    return _start(
+        db, tutor, student, problem, source.subject, SessionMode.SOLVE, source, opening=made
+    )
 
 
 def start_learning(
@@ -124,11 +131,21 @@ def start_learning(
     source = get_session(db, session_id, student)
     if source.mode != SessionMode.SOLVE:
         raise ActionNotAllowed("this is already a Learn chat")
+    existing = other_mode_session_id(source)
+    if existing is not None:  # this question already has a Learn chat: reopen it, no new call
+        return get_session(db, existing, student)
     tutor = tutor.with_meter(UsageMeter())
     if source.learn_instead:  # it was a topic all along: carry it over as the opening message
         return _start(
             db, tutor, student, source.question, source.subject, SessionMode.LEARN, source
         )
+    # the Solve question's key is already made: the opening reply is checked against it for a
+    # leak, so no new answer key call is needed (it added about 2 s to every switch)
+    known = (
+        AnswerKey(source.answer_key, source.answer_kind, source.answer_key_status)
+        if source.answer_key_status is not None
+        else None
+    )
     tags = (
         list(dict.fromkeys(source.turns[0].reply.get("objective_tags") or []))
         if source.turns
@@ -145,7 +162,15 @@ def start_learning(
         "solve that problem or start it: they go back to Solve for it.)"
     )
     return _start(
-        db, tutor, student, opening, source.subject, SessionMode.LEARN, source, first=context
+        db,
+        tutor,
+        student,
+        opening,
+        source.subject,
+        SessionMode.LEARN,
+        source,
+        first=context,
+        known_key=known,
     )
 
 
@@ -164,9 +189,13 @@ def _start(
     *,
     first: str | None = None,
     photo_read: LLMCall | None = None,
+    opening: TurnResult | None = None,
+    known_key: AnswerKey | None = None,
 ) -> QuestionSession:
     """tutor must already have a meter. first: the model's message for the opening Learn reply,
-    if it isn't just the question."""
+    if it isn't just the question. opening: a Solve session's first reply, already made (a
+    practice problem), instead of a nudge. known_key: a Learn chat about a Solve question: that
+    question's answer key, to check the opening reply against."""
     # a copy of the profile, so old sessions keep the grade they were asked at
     qs = QuestionSession(
         id=uuid.uuid4(),  # set now, so usage rows can point at it before the first flush
@@ -197,6 +226,12 @@ def _start(
                 student_input=None,
                 step="learn",
                 message=first or question,
+                answer_key=known_key,
+                question=source.question if known_key is not None and source else None,
+            )
+        elif opening is not None:
+            first_turn = _record(
+                qs, tutor, action="start", student_input=None, step="practice", result=opening
             )
         else:
             with ThreadPoolExecutor(max_workers=1) as pool:
@@ -403,16 +438,47 @@ def _run(
     style_request: str = "none",
     answer_key: AnswerKey | Future | None = None,
     check_due: bool = False,
+    question: str | None = None,
 ) -> SessionTurn:
+    """question: the problem the guard checks against, if it isn't the session's question."""
     if answer_key is None and qs.answer_key_status is not None:
         answer_key = AnswerKey(qs.answer_key, qs.answer_kind, qs.answer_key_status)
-    result: TurnResult = tutor.step(
+    pool = None
+    if answer_key is None and qs.mode == SessionMode.SOLVE and tutor.guard_hints:
+        # a session opened without one (a practice problem): make it now, alongside this step
+        pool = ThreadPoolExecutor(max_workers=1)
+        answer_key = pool.submit(tutor.make_answer_key, qs.question)
+    try:
+        result = _step(
+            qs, tutor, step, message, student_input, style_request, answer_key, check_due, question
+        )
+    finally:
+        if pool is not None:
+            pool.shutdown(wait=True)
+    if pool is not None:
+        k = answer_key.result()
+        qs.answer_key, qs.answer_kind, qs.answer_key_status = k.answer, k.kind, k.status
+    return _record(qs, tutor, action=action, student_input=student_input, step=step, result=result)
+
+
+def _step(
+    qs: QuestionSession,
+    tutor: Tutor,
+    step: str,
+    message: str,
+    student_input: str | None,
+    style_request: str,
+    answer_key: AnswerKey | Future | None,
+    check_due: bool,
+    question: str | None,
+) -> TurnResult:
+    return tutor.step(
         message,
         grade=qs.grade,
         step=step,
         board=qs.board,
         subject=qs.subject,
-        question=qs.question,
+        question=question or qs.question,
         answer_key=answer_key,
         student_has_answer=qs.status != "open",
         student_answer=student_input if step == "check_feedback" else None,
@@ -423,6 +489,18 @@ def _run(
         style_request=style_request,
         check_due=check_due,
     )
+
+
+def _record(
+    qs: QuestionSession,
+    tutor: Tutor,
+    *,
+    action: str,
+    student_input: str | None,
+    step: str,
+    result: TurnResult,
+) -> SessionTurn:
+    """Saves one tutor reply as the session's next turn, with its flags and model usage."""
     v = result.reply.verification
     turn = SessionTurn(
         position=len(qs.turns),
@@ -477,6 +555,10 @@ def _save_failed_usage(db: Session, tutor: Tutor, student_id, session_id) -> Non
         db.commit()
 
 
+# the first message of a practice problem the tutor wrote (shown under the problem itself)
+PRACTICE_OPENING = (
+    "Here's one to try. Have a go: type your answer or working below, or tap Hint if you get stuck."
+)
 AFTER_WRONG_ANSWER = (
     "That answer wasn't right. Please give me the next hint, starting from "
     "the part of my working that was correct, not from the beginning."
@@ -580,5 +662,27 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
 
 def to_detail(qs: QuestionSession, rules: LadderRules) -> SessionDetail:
     return SessionDetail(
-        **to_summary(qs, rules).model_dump(), turns=[TurnView.model_validate(t) for t in qs.turns]
+        **to_summary(qs, rules).model_dump(),
+        turns=[TurnView.model_validate(t) for t in qs.turns],
+        other_mode_session_id=other_mode_session_id(qs),
+    )
+
+
+def other_mode_session_id(qs: QuestionSession) -> uuid.UUID | None:
+    """The chat this one was switched from, if it's in the other mode; otherwise the newest
+    chat switched to from this one in the other mode. None: a switch starts a new chat."""
+    db = object_session(qs)
+    if qs.from_session_id is not None:
+        source = db.get(QuestionSession, qs.from_session_id)
+        if source is not None and source.mode != qs.mode:
+            return source.id
+    return db.scalar(
+        select(QuestionSession.id)
+        .where(
+            QuestionSession.from_session_id == qs.id,
+            QuestionSession.student_id == qs.student_id,
+            QuestionSession.mode != qs.mode,
+        )
+        .order_by(QuestionSession.created_at.desc())
+        .limit(1)
     )
