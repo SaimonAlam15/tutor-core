@@ -157,7 +157,12 @@ def learn(
 ) -> SessionDetail:
     """Solve -> Learn: a Learn chat about the topic of a Solve question (the one it already
     has, if any, else a new one). Can stream: see STREAMING."""
-    _check_daily_limit(db, student, settings)
+    try:
+        reopen = service.other_mode_session_id(service.get_session(db, session_id, student))
+    except service.SessionNotFound:
+        raise HTTPException(status_code=404, detail="session not found") from None
+    if reopen is None:  # reopening a chat it already has isn't a new question
+        _check_daily_limit(db, student, settings)
 
     def work(on_text=None):
         start = lambda *args: service.start_learning(*args, on_text=on_text)  # noqa: E731

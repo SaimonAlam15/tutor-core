@@ -100,3 +100,24 @@ def test_errors_come_as_a_line_too(client_for):
         )
     )
     assert lines == [{"type": "error", "status": 409, "detail": lines[0]["detail"]}]
+
+
+def test_a_problem_in_words_waits_for_the_guard_too(client_for):
+    client = client_for(StreamingProvider(), guard_hints=True)
+    sid = client.post("/sessions", json={"question": "What is a fraction?", "mode": "learn"}).json()
+    lines = _lines(
+        client.post(
+            f"/sessions/{sid['id']}/actions",
+            json={"type": "message", "text": "what is half of ten"},
+            headers=STREAM,
+        )
+    )
+    assert [x["type"] for x in lines] == ["done"]
+
+
+def test_reopening_a_learn_chat_is_not_a_new_question(client_for):
+    client = client_for(StreamingProvider(), daily_question_limit=2)
+    solve = client.post("/sessions", json={"question": "Share 48 in the ratio 1:3"}).json()["id"]
+    learn = client.post(f"/sessions/{solve}/learn").json()["id"]  # 2 of 2 for today
+    r = client.post(f"/sessions/{solve}/learn")
+    assert r.status_code == 201 and r.json()["id"] == learn

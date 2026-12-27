@@ -15,8 +15,15 @@ from collections.abc import Callable
 
 _START = re.compile(r'"message"\s*:\s*"')
 _ESCAPES = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
-# a digit or an equals sign: a message that may hold a specific problem to work out
-LOOKS_LIKE_A_PROBLEM = re.compile(r"\d|=")
+# a message that may hold a specific problem to work out: a digit, an equals sign, or a number
+# in words ("what is half of ten?")
+LOOKS_LIKE_A_PROBLEM = re.compile(
+    r"\d|=|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+    r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|"
+    r"seventy|eighty|ninety|hundred|thousand|million|half|halves|third|quarter|twice|double|"
+    r"triple|percent|plus|minus|times|divided|squared|cubed|sum|product)\b",
+    re.I,
+)
 
 
 class MessageStream:
