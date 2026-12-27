@@ -122,6 +122,11 @@ button.wide { width: 100%; }
 .action-bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .answer-row { display: flex; gap: 8px; }
 .answer-row input { margin-top: 0; }
+.answer-row { align-items: flex-end; }
+.answer-row .math-input { flex: 1; min-width: 0; }
+.math-input.line .math-tools { margin-bottom: 4px; }
+.math-input.line .math-tools .math-tool { min-height: 34px; min-width: 40px; padding: 2px 8px; font-size: 0.95rem; }
+.math-input.line .math-preview { margin: 0 0 6px; }
 .tries { margin: 4px 0 8px; }
 .action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .action-buttons > * { flex: 1 1 auto; justify-content: center; }

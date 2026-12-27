@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, apiStream } from "../../api";
 import { Transcript } from "../../components/Transcript";
 import { MathText } from "../../MathText";
+import { MathQuestionInput } from "../../components/MathQuestionInput";
 import type {
   ActionResponse,
   ActionType,
@@ -266,10 +267,11 @@ export function SessionPage() {
             <label className="sr-only" htmlFor="answer">
               Your message
             </label>
-            <input
+            <MathQuestionInput
+              singleLine
               id="answer"
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={setAnswer}
               placeholder="Ask a follow-up question"
               maxLength={2000}
               autoComplete="off"
@@ -284,10 +286,11 @@ export function SessionPage() {
               <label className="sr-only" htmlFor="answer">
                 Your answer
               </label>
-              <input
+              <MathQuestionInput
+                singleLine
                 id="answer"
                 value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
+                onChange={setAnswer}
                 placeholder="Type your answer or working"
                 maxLength={2000}
                 autoComplete="off"

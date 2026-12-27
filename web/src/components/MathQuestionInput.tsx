@@ -1,7 +1,9 @@
 import {
   type ClipboardEvent,
+  type InputHTMLAttributes,
   type ReactNode,
   type TextareaHTMLAttributes,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,6 +14,8 @@ import { type MathTool, applyMathTool, convertPastedMaths, insertSymbol } from "
 type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
   value: string;
   onChange: (value: string) => void;
+  /** A one-line box (the reply box in the tutor chat): Enter sends the form. */
+  singleLine?: boolean;
 };
 
 const FRACTION_ICON = (
@@ -86,8 +90,9 @@ const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
  * The question box: keeps maths pasted from Word, Google Docs, web pages and PDFs as $...$
  * LaTeX, has power/root/fraction buttons, and shows a preview of how the tutor will see it.
  */
-export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props) {
-  const ref = useRef<HTMLTextAreaElement>(null);
+export function MathQuestionInput({ value, onChange, maxLength, singleLine, ...rest }: Props) {
+  const ref = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const moreId = useId();
   const pendingCursor = useRef<number | null>(null);
   const [showMore, setShowMore] = useState(false);
 
@@ -128,22 +133,26 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
     }
   }
 
-  function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
-    const text = convertPastedMaths(
+  function onPaste(e: ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) {
+    const converted = convertPastedMaths(
       e.clipboardData.getData("text/html"),
       e.clipboardData.getData("text/plain"),
     );
-    if (text === null) return; // nothing to fix: let the browser paste as usual
+    if (converted === null) return; // nothing to fix: let the browser paste as usual
+    // a one-line box can't hold line breaks
+    const text = singleLine ? converted.replace(/\s*\n\s*/g, " ") : converted;
     e.preventDefault();
     const el = e.currentTarget;
-    const start = el.selectionStart;
-    replaceWith(value.slice(0, start) + text + value.slice(el.selectionEnd), start + text.length);
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? start;
+    replaceWith(value.slice(0, start) + text + value.slice(end), start + text.length);
   }
 
   function press(key: { tool: MathTool } | { symbol: string }) {
     const el = ref.current;
     if (!el) return;
-    const { selectionStart: start, selectionEnd: end } = el;
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? start;
     const edit =
       "tool" in key
         ? applyMathTool(value, start, end, key.tool)
@@ -153,8 +162,35 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
 
   const hasMaths = /\$|\\\(|\\\[/.test(value);
 
+  const preview = hasMaths && (
+    <div className="math-preview" aria-live="polite">
+      <p className="small muted">How the tutor will see it:</p>
+      <MathText text={value} />
+    </div>
+  );
+  const box = singleLine ? (
+    <input
+      {...(rest as InputHTMLAttributes<HTMLInputElement>)}
+      ref={ref}
+      value={value}
+      maxLength={maxLength}
+      onChange={(e) => onChange(e.target.value)}
+      onPaste={onPaste}
+    />
+  ) : (
+    <textarea
+      {...rest}
+      ref={ref}
+      value={value}
+      maxLength={maxLength}
+      onChange={(e) => onChange(e.target.value)}
+      onPaste={onPaste}
+    />
+  );
+
   return (
-    <div className="math-input">
+    <div className={singleLine ? "math-input line" : "math-input"}>
+      {singleLine && preview}
       <div className="math-tools" role="toolbar" aria-label="Maths symbols">
         {MAIN_TOOLS.map(({ tool, label, icon }) => (
           <button
@@ -173,7 +209,7 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
           type="button"
           className="math-tool more"
           aria-expanded={showMore}
-          aria-controls="math-more"
+          aria-controls={moreId}
           onMouseDown={keepFocus}
           onClick={() => setShowMore((v) => !v)}
         >
@@ -181,7 +217,7 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
         </button>
       </div>
       {showMore && (
-        <div id="math-more" className="math-more">
+        <div id={moreId} className="math-more">
           {MORE.map(({ group, keys }) => (
             <div key={group} className="math-group" role="group" aria-label={group}>
               <span className="small muted">{group}</span>
@@ -204,20 +240,8 @@ export function MathQuestionInput({ value, onChange, maxLength, ...rest }: Props
           ))}
         </div>
       )}
-      <textarea
-        {...rest}
-        ref={ref}
-        value={value}
-        maxLength={maxLength}
-        onChange={(e) => onChange(e.target.value)}
-        onPaste={onPaste}
-      />
-      {hasMaths && (
-        <div className="math-preview" aria-live="polite">
-          <p className="small muted">How the tutor will see it:</p>
-          <MathText text={value} />
-        </div>
-      )}
+      {box}
+      {!singleLine && preview}
     </div>
   );
 }

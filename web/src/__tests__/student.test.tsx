@@ -243,6 +243,32 @@ describe("student home and tutor chat", () => {
     expect(screen.getByLabelText("Your answer")).toBeInTheDocument();
   });
 
+  it("answers with the maths buttons, previews the maths and sends it on Enter", async () => {
+    asStudent((url) => {
+      if (url === "/sessions/sess1") return [200, session];
+      if (url === "/sessions/sess1/actions") {
+        return [200, {
+          session,
+          turns: [turn(1, "answer", "$x^{2}$ + 2x + 10", reply("check_feedback", "Yes!", { answer_verdict: "correct_step" }), "t1")],
+        }];
+      }
+      return [404, {}];
+    });
+    renderAt("/s/sess1");
+    const user = userEvent.setup();
+    const box = await screen.findByLabelText("Your answer");
+    await user.type(box, "x");
+    await user.click(screen.getByRole("button", { name: "Power, like x²" }));
+    await user.keyboard("2{End} + 2x + 10");
+    expect(box).toHaveValue("$x^{2}$ + 2x + 10");
+    expect(document.querySelector(".action-bar .math-preview .katex")).not.toBeNull();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText("Correct!")).toBeInTheDocument();
+    expect(bodyOf("/sessions/sess1/actions")).toEqual({ type: "answer", text: "$x^{2}$ + 2x + 10" });
+    expect(document.querySelector(".bubble.student .katex")).not.toBeNull();
+  });
+
   it("asks for a hint and an explanation in the student's chosen style", async () => {
     let n = 0;
     asStudent((url) => {
