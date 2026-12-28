@@ -32,6 +32,7 @@ services:
     image: tutor-core
     pull_policy: build  # every `up` rebuilds, so it runs the current code (seconds when cached)
     command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    init: true  # so a restart during startup stops at once instead of after 10 s
     env_file:
       - path: .env
         required: false  # without it the app uses the mock tutor
@@ -47,6 +48,18 @@ services:
         condition: service_healthy
     mem_limit: 768m
     cpus: 2
+    # `docker compose watch`: Python changes are copied in and the API restarts (which also runs
+    # new migrations); web or package changes rebuild the image. Follows .dockerignore.
+    user: root  # local only: watch can't remove deleted files as the image's own user
+    develop:
+      watch:
+        - {action: sync+restart, path: ./app, target: /app/app}
+        - {action: sync+restart, path: ./tutor_core, target: /app/tutor_core}
+        - {action: sync+restart, path: ./prompts, target: /app/prompts}
+        - {action: sync+restart, path: ./migrations, target: /app/migrations}
+        - {action: rebuild, path: ./web}
+        - {action: rebuild, path: ./uv.lock}
+        - {action: rebuild, path: ./Dockerfile}
 
 volumes:
   pgdata:

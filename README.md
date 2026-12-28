@@ -126,9 +126,18 @@ docker compose stop             # stop everything; data is kept
 docker image prune              # now and then: remove old images left by rebuilds
 ```
 
-After changing code, run `docker compose up -d` again: it rebuilds what changed and restarts the app.
-While coding, running only Postgres in Docker (as above) is quicker, because the API and web app reload
-by themselves.
+To have code changes picked up as you save, leave this running in a terminal (Ctrl+C stops watching, the
+app keeps running):
+
+```bash
+docker compose watch
+```
+
+Python, prompt and migration changes are copied in and the API restarts (new migrations run too); web app
+and package changes rebuild the image. Reload the page to see them. Without watch, run
+`docker compose up -d` again after a change.
+
+Lightest option: run only Postgres in Docker (as above) and the API and web app directly.
 
 It uses the same dev database and `.env` as the API run directly, except that `DATABASE_URL`, `APP_ENV`
 and `COOKIE_SECURE` are set in `docker-compose.yml`. Without a `.env` it uses the mock tutor.
