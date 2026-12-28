@@ -36,7 +36,7 @@ export function PermissionPanel({
             </p>
             <p>
               They'll leave a phone number or email. We only use it if we're worried about your
-              safety.
+              safety, or to check this permission.
             </p>
             <p>
               Is a parent already linked to your account? They can agree from their own app instead.
