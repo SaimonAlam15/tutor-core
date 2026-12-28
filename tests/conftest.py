@@ -24,7 +24,8 @@ def engine():
         eng.connect().close()
     except OperationalError:
         pytest.skip(
-            f"test database not reachable at {TEST_DATABASE_URL} (run: docker compose up -d)"
+            f"test database not reachable at {TEST_DATABASE_URL} "
+            "(run: docker compose up -d postgres)"
         )
     cfg = Config("alembic.ini")
     cfg.cmd_opts = type("opts", (), {"x": [f"url={TEST_DATABASE_URL}"]})()

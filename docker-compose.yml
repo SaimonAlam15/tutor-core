@@ -1,24 +1,83 @@
-# Local Postgres for development and tests: docker compose up -d
-# Host port 5434 so it doesn't clash with a Postgres already on 5432/5433.
+# Whole app: `docker compose up -d`, then http://localhost:8003/app/
+# Your code is mounted and both servers reload by themselves, so saved changes just show up.
+# Run `up -d` again after changing packages or .env, or to run a new migration.
+# Only Postgres, to run the API and web app directly: `docker compose up -d postgres`
+# Nothing restarts by itself when Docker opens, and each container has a memory limit.
 name: tutor-core
 
 services:
+  # Dev and test databases. Host port 5434 so it doesn't clash with a Postgres on 5432/5433.
   postgres:
     image: postgres:17
     environment:
       POSTGRES_USER: tutor
-      POSTGRES_PASSWORD: tutor  # local-only credentials
+      POSTGRES_PASSWORD: tutor # local-only credentials
       POSTGRES_DB: tutor_core
     ports:
       - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    mem_limit: 512m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tutor -d tutor_core"]
-      interval: 2s
+      # check often while starting, then rarely, so an idle database stays idle
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
       timeout: 3s
-      retries: 15
+      retries: 3
+
+  # The API (docs at http://localhost:8002/docs). Uses the same dev database as above.
+  app:
+    build:
+      context: .
+      target: api
+    pull_policy: build # every `up` picks up package changes (seconds when nothing changed)
+    command: >
+      sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+      --reload --reload-dir app --reload-dir tutor_core --reload-dir prompts --reload-include '*.md'"
+    init: true # so a stop during startup works at once instead of after 10 s
+    env_file:
+      - path: .env
+        required: false # without it the app uses the mock tutor
+    environment:
+      # these win over .env, which is written for running outside Docker
+      DATABASE_URL: postgresql+psycopg://tutor:tutor@postgres:5432/tutor_core
+      APP_ENV: dev
+      COOKIE_SECURE: "false" # local http
+    volumes:
+      - ./app:/app/app:ro
+      - ./tutor_core:/app/tutor_core:ro
+      - ./prompts:/app/prompts:ro
+      - ./migrations:/app/migrations:ro
+    ports:
+      - "127.0.0.1:8002:8000" # 8001 is the API run directly
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+    cpus: 2
+
+  # The web app's dev server: open this one. It forwards API calls to `app`.
+  web:
+    build:
+      context: .
+      target: web-dev
+    pull_policy: build
+    init: true
+    environment:
+      API_URL: http://app:8000
+    volumes:
+      # not all of web/: the Mac's node_modules would hide the Linux one in the image
+      - ./web/src:/web/src:ro
+      - ./web/public:/web/public:ro
+    ports:
+      - "127.0.0.1:8003:5173"
+    depends_on:
+      - app
+    mem_limit: 512m
+    cpus: 2
 
 volumes:
   pgdata:

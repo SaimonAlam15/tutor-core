@@ -5,8 +5,9 @@ import { VitePWA } from "vite-plugin-pwa";
 import { API_PATHS } from "./src/apiPaths";
 
 // The PWA is served under /app/ by FastAPI (same site as the API, so the refresh cookie works).
-// In dev, Vite serves it and forwards API paths to uvicorn on port 8001.
-const API = "http://localhost:8001";
+// In dev, Vite serves it and forwards API paths to uvicorn on port 8001 (in Docker, API_URL).
+declare const process: { env: Record<string, string | undefined> }; // no Node types in this project
+const API = process.env.API_URL ?? "http://localhost:8001";
 
 export default defineConfig({
   base: "/app/",

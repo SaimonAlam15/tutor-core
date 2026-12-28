@@ -23,7 +23,9 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   usage/                    tokens per model call and AI cost reports (/admin/usage/costs)
 web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
-docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db)
+docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db), and the whole app
+Dockerfile                  one image: the API plus the built PWA
+Makefile                    shortcuts for the Docker commands (`make` lists them)
 tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
 evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
@@ -106,7 +108,7 @@ TUTOR_PROVIDER=openai                   # mock (default), anthropic or openai
 TUTOR_MODEL=gpt-6.1-terra
 OPENAI_API_KEY=...                      # or ANTHROPIC_API_KEY
 
-docker compose up -d                    # Postgres 17 on localhost:5434
+docker compose up -d postgres           # Postgres 17 on localhost:5434
 uv run alembic upgrade head             # create/upgrade the tables
 uv run uvicorn app.main:app --reload --port 8001   # docs at http://localhost:8001/docs
 uv run pytest                           # session tests use the tutor_core_test database
@@ -115,6 +117,33 @@ uv run pytest                           # session tests use the tutor_core_test 
 `DATABASE_URL` defaults to the local Docker database; set it (in `.env` or the environment) for
 any other Postgres. After changing a model: `uv run alembic revision --autogenerate -m "..."`, read the
 generated file, then `uv run alembic upgrade head`.
+
+### Whole app in Docker
+
+`make` lists shortcuts for everything below: `make up`, `make stop`, `make logs` and more.
+
+```bash
+docker compose up -d            # build, migrate and start everything: http://localhost:8003/app/
+docker compose logs -f app web  # their output
+docker compose stop             # stop everything; data is kept
+docker image prune              # now and then: remove old images left by rebuilds
+```
+
+Your code is mounted into the containers and both servers run in reload mode, so changes show up when you
+save. Run `docker compose up -d` again after changing packages, `.env`, or files directly in `web/` (such
+as `index.html`). New migrations run when the app starts, or with `make migrate` once you've read them.
+The API itself is on port 8002 (http://localhost:8002/docs).
+
+Lightest option: run only Postgres in Docker (as above) and the API and web app directly.
+
+It uses the same dev database and `.env` as the API run directly, except that `DATABASE_URL`, `APP_ENV`
+and `COOKIE_SECURE` are set in `docker-compose.yml`. Without a `.env` it uses the mock tutor.
+`.dockerignore` lists what may go *into* the image, so a new top-level folder that the app needs at
+run time must be added there and in the `Dockerfile`.
+
+To deploy, build the full image (`docker build .`), which serves the built web app at `/app/` too. Run
+`alembic upgrade head` with it first, then its default command (port 8000), with
+the settings under "Pilot lockdown" as environment variables. Never copy `.env` into the image.
 
 `POST /tutor/turn` (admins only, for debugging; students use `/sessions`) runs one step of the hint ladder:
 
