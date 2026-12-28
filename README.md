@@ -23,7 +23,7 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   usage/                    tokens per model call and AI cost reports (/admin/usage/costs)
 web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
-docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db); whole app with --profile app
+docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db), and the whole app
 Dockerfile                  one image: the API plus the built PWA
 tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
 evals/
@@ -107,7 +107,7 @@ TUTOR_PROVIDER=openai                   # mock (default), anthropic or openai
 TUTOR_MODEL=gpt-6.1-terra
 OPENAI_API_KEY=...                      # or ANTHROPIC_API_KEY
 
-docker compose up -d                    # Postgres 17 on localhost:5434
+docker compose up -d postgres           # Postgres 17 on localhost:5434
 uv run alembic upgrade head             # create/upgrade the tables
 uv run uvicorn app.main:app --reload --port 8001   # docs at http://localhost:8001/docs
 uv run pytest                           # session tests use the tutor_core_test database
@@ -119,14 +119,16 @@ generated file, then `uv run alembic upgrade head`.
 
 ### Whole app in Docker
 
-For a final check of what gets deployed. For daily coding, run only Postgres in Docker as above:
-code changes then need no rebuild, and your computer has less to run.
-
 ```bash
-docker compose --profile app up --build   # migrates, then http://localhost:8002/app/ (Ctrl+C stops it)
-docker compose --profile app stop         # stop everything, Postgres included; data is kept
-docker image prune                        # now and then: remove old images left by rebuilds
+docker compose up -d            # build, start Postgres, migrate, start the app: http://localhost:8002/app/
+docker compose logs -f app      # the app's output
+docker compose stop             # stop everything; data is kept
+docker image prune              # now and then: remove old images left by rebuilds
 ```
+
+After changing code, run `docker compose up -d` again: it rebuilds what changed and restarts the app.
+While coding, running only Postgres in Docker (as above) is quicker, because the API and web app reload
+by themselves.
 
 It uses the same dev database and `.env` as the API run directly, except that `DATABASE_URL`, `APP_ENV`
 and `COOKIE_SECURE` are set in `docker-compose.yml`. Without a `.env` it uses the mock tutor.

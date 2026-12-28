@@ -1,5 +1,5 @@
-# Day to day: `docker compose up -d` starts only Postgres; run the API and web app directly.
-# Whole app in Docker: `docker compose --profile app up --build`, then http://localhost:8002/app/
+# Whole app: `docker compose up -d`, then http://localhost:8002/app/
+# Only Postgres, to run the API and web app directly: `docker compose up -d postgres`
 # Nothing restarts by itself when Docker opens, and each container has a memory limit.
 name: tutor-core
 
@@ -28,9 +28,9 @@ services:
 
   # The API and the built PWA in one container. Uses the same dev database as above.
   app:
-    profiles: [app]
     build: .
     image: tutor-core
+    pull_policy: build  # every `up` rebuilds, so it runs the current code (seconds when cached)
     command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     env_file:
       - path: .env
