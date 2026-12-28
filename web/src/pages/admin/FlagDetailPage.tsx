@@ -47,7 +47,7 @@ export function FlagDetailPage() {
           <p className="muted small">Flagged {formatTime(flag.created_at)}</p>
         </div>
         <div className="panel">
-          <h2>Linked parents</h2>
+          <h2>Parents to contact</h2>
           {flag.parents.length === 0 ? (
             <p className="muted">No linked parents.</p>
           ) : (
@@ -64,6 +64,16 @@ export function FlagDetailPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {flag.permission_from && (
+            <p>
+              {flag.permission_from.name} · {flag.permission_from.contact}
+              <br />
+              <span className="small muted">
+                Gave permission without an account. They can't see {flag.student?.display_name}'s
+                work, so share only what they need to know.
+              </span>
+            </p>
           )}
         </div>
       </div>
@@ -170,8 +180,8 @@ function ReviewForm({ flag, onDone }: { flag: FlagDetail; onDone: (f: FlagDetail
         Note (optional)
         <textarea value={note} maxLength={4000} rows={4} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {outcome === "contact_parent" && flag.parents.length === 0 && (
-        <p className="notice">This student has no linked parents to contact.</p>
+      {outcome === "contact_parent" && flag.parents.length === 0 && !flag.permission_from && (
+        <p className="notice">We have no parent's contact for this student.</p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
       {confirming && <p className="notice">A review can't be changed later. Press again to save it.</p>}

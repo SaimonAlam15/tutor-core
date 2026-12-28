@@ -87,6 +87,7 @@ describe("student sign up", () => {
     await user.selectOptions(screen.getByLabelText("Grade"), "9");
     await user.type(screen.getByLabelText(/^Things you like/), "cricket");
     await user.type(screen.getByLabelText("Username"), "rafi_9");
+    await user.type(screen.getByLabelText("Date of birth"), "2013-05-01");
     await user.type(screen.getByLabelText(/^Password/), "longenough");
     await user.click(screen.getByRole("button", { name: "Create account" }));
 
@@ -94,6 +95,7 @@ describe("student sign up", () => {
     expect(bodyOf("/students/register")).toEqual({
       display_name: "Rafi",
       grade: 9,
+      date_of_birth: "2013-05-01",
       board: "cambridge",
       language: "English",
       interests: "cricket",
@@ -109,6 +111,7 @@ describe("student sign up", () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Your name"), "Rafi");
     await user.type(screen.getByLabelText("Username"), "rafi");
+    await user.type(screen.getByLabelText("Date of birth"), "2013-05-01");
     await user.type(screen.getByLabelText(/^Password/), "longenough");
     await user.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("username already registered");
@@ -126,6 +129,7 @@ describe("pilot lockdown", () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Your name"), "Rafi");
     await user.type(screen.getByLabelText("Username"), "rafi");
+    await user.type(screen.getByLabelText("Date of birth"), "2013-05-01");
     await user.type(screen.getByLabelText(/^Password/), "longenough");
     await user.type(await screen.findByLabelText(/^Pilot code/), " dhaka-pilot ");
     await user.click(screen.getByRole("button", { name: "Create account" }));

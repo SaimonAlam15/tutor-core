@@ -1,13 +1,22 @@
 """Who may see a child: approval by the first parent, the limit, and removal by an admin."""
 
+from uuid import uuid4
+
 import pytest
 from sqlalchemy import select
 
 from app.parents.models import LinkRequest, RequestStatus
 from tests.reports.conftest import PASSWORD, bearer, family  # noqa: F401  (fixture)
 from tests.safety.conftest import make_admin
+from tests.sessions.conftest import sign_in_new_student, signed_out_client
 
 CONFIRM = {"password": PASSWORD}
+
+
+@pytest.fixture
+def client_and_student(db_factory):
+    client = signed_out_client(db_factory, need_consent=True)
+    return client, sign_in_new_student(client)
 
 
 def _parent(client, name) -> dict:
@@ -100,6 +109,7 @@ def test_nobody_else_can_answer(family):  # noqa: F811
     assert _answer(client, child, kid, "approve", request_id).status_code == 403
     # nor through another child of theirs
     mim = {"display_name": "Mim", "grade": 9, "board": "edexcel", "username": "mim_9"}
+    mim["date_of_birth"] = "2013-01-01"
     mine = client.post(
         "/parents/me/children", json={**mim, "password": PASSWORD, "consent": True}, headers=karim
     ).json()["id"]
@@ -146,7 +156,7 @@ def test_an_admin_removes_a_wrong_link(family, admin_of):  # noqa: F811
     assert r.status_code == 200 and [a["display_name"] for a in r.json()["adults"]] == ["Nadia"]
     assert client.get(f"/parents/me/children/{child}/report", headers=karim).status_code == 404
     assert client.get(f"/invites/{old_invite}").status_code == 410
-    assert client.get("/students/me", headers=kid).json()["has_consent"] is True  # Nadia's
+    assert client.get("/students/me", headers=kid).json()["permission"] == "given"  # Nadia's
     assert client.delete(url, headers=admin).status_code == 404
 
 
@@ -161,7 +171,7 @@ def test_removing_the_parent_who_agreed_ends_the_consent(family, admin_of):  # n
         f"/admin/families/{child}/adults/{found['adults'][0]['parent_id']}", headers=admin
     )
 
-    assert client.get("/students/me", headers=kid).json()["has_consent"] is False
+    assert client.get("/students/me", headers=kid).json()["permission"] == "needs_parent"
     # nobody is left to approve Karim, so the admin can
     r = client.post(
         f"/admin/families/{child}/requests/{found['requests'][0]['id']}/approve", headers=admin
@@ -191,3 +201,51 @@ def test_admin_family_pages_are_for_admins(family, admin_of):  # noqa: F811
         assert r.status_code == 403
     admin = admin_of(client)
     assert client.get("/admin/families", params={"q": "%%"}, headers=admin).json() == []
+
+
+def test_admins_act_for_a_parent_who_lost_their_link(client_and_student, admin_of):
+    client, student = client_and_student
+    admin = admin_of(client)
+    link = client.post("/students/me/consent-link", headers=student).json()["token"]
+    yes = {"agree": True, "name": "Nadia", "contact": "01711000000"}
+    client.post(f"/consents/links/{link}", json=yes)
+    found = client.get("/admin/families?q=test", headers=admin).json()[0]
+    assert found["permission"] == "given"
+    assert found["permission_from"] == {"name": "Nadia", "contact": "01711000000"}
+    url = f"/admin/families/{found['student_id']}"
+
+    r = client.put(f"{url}/birth-date", json={"date_of_birth": "2014-02-03"}, headers=admin)
+    assert r.json()["date_of_birth"] == "2014-02-03"
+    r = client.delete(f"{url}/permission", headers=admin)
+    assert r.json()["permission"] == "needs_parent"
+    assert client.get("/students/me", headers=student).json()["parent_refused"] is True
+    assert client.post(f"{url}/deletion", headers=admin).json()["deletion_due"]
+    assert client.get("/students/me", headers=student).status_code == 401
+    assert client.delete(f"{url}/deletion", headers=admin).json()["deletion_due"] is None
+
+    for method, path in (("DELETE", "permission"), ("POST", "deletion"), ("DELETE", "deletion")):
+        assert client.request(method, f"{url}/{path}", headers=student).status_code == 403
+    assert client.delete(f"/admin/families/{uuid4()}/permission", headers=admin).status_code == 404
+
+
+def test_counting_students_who_are_waiting(client_and_student, admin_of):
+    client, _ = client_and_student  # this one never made a link
+
+    def link(student) -> str:
+        r = client.post("/students/me/consent-link", headers=student)
+        return f"/consents/links/{r.json()['token']}"
+
+    link(sign_in_new_student(client))
+    client.post(link(sign_in_new_student(client)), json={"agree": False})
+    yes = {"agree": True, "name": "Nadia", "contact": "01711000000"}
+    client.post(link(sign_in_new_student(client)), json=yes)
+
+    admin = admin_of(client)
+    assert client.get("/admin/families/permissions", headers=admin).json() == {
+        "students": 4,
+        "allowed": 1,
+        "no_link": 1,
+        "no_answer": 1,
+        "refused": 1,
+        "ended": 0,
+    }

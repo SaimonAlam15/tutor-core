@@ -13,7 +13,9 @@ const child = {
   board: "cambridge",
   language: "English",
   interests: "",
-  has_consent: true,
+  date_of_birth: "2013-01-01",
+  permission: "given",
+  parent_refused: false,
   deletion_due: null,
   link_requests: 1,
 };
@@ -48,7 +50,7 @@ describe("a second adult", () => {
   it("is told to wait after accepting the invite", async () => {
     const user = open("/invite/tok1", "parent", (url) => {
       if (url === "/invites/tok1")
-        return { inviter_name: "Rafi", inviter_role: "student", invitee_role: "parent", expires_at: T0 };
+        return { inviter_name: "Rafi", inviter_role: "student", invitee_role: "parent", needs_consent: true, expires_at: T0 };
       if (url === "/invites/tok1/accept") return { linked_with: "Rafi", status: "waiting" };
     });
     await user.click(await screen.findByRole("checkbox"));
@@ -88,7 +90,10 @@ describe("admin families page", () => {
       display_name: "Rafi",
       grade: 8,
       login: "rafi_8",
-      has_consent: true,
+      date_of_birth: "2013-01-01",
+      permission: "given",
+      permission_from: { name: "Huma", contact: "01711000000" },
+      deletion_due: null,
       adults: [
         { ...nadia, email: "nadia@example.com" },
         { ...karim, email: "karim@example.com" },
@@ -96,15 +101,19 @@ describe("admin families page", () => {
       requests: [],
     };
     const user = open("/admin/families", "admin", (url, method) => {
+      if (url === "/admin/families/permissions")
+        return { students: 9, allowed: 4, no_link: 2, no_answer: 3, refused: 0, ended: 0 };
       if (url === "/admin/families?q=rafi") return [family];
       if (method === "DELETE") {
         removed.push(url);
         return { ...family, adults: [family.adults[0]] };
       }
     });
+    expect(await screen.findByText("4 of 9")).toBeInTheDocument();
     await user.type(await screen.findByLabelText(/^Child's name/), "rafi");
     await user.click(screen.getByRole("button", { name: "Search" }));
     await user.click(await screen.findByRole("button", { name: "Remove Karim" }));
+    expect(screen.getByText(/Huma · 01711000000/)).toBeInTheDocument();
     expect(removed).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Yes, remove" }));
     expect(await screen.findByRole("button", { name: "Remove Nadia" })).toBeInTheDocument();

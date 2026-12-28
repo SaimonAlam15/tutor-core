@@ -29,6 +29,7 @@ def family(db_factory):
             json={
                 "display_name": "Rafi",
                 "grade": 7,
+                "date_of_birth": "2013-01-01",
                 "board": "edexcel",
                 "username": child,
                 "password": PASSWORD,

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { InviteLinkPanel } from "../../components/InviteLinkPanel";
-import { BOARDS, type ChildProfile, type MyLinkRequest } from "../../types";
+import { BOARDS, canUseTutor, type ChildProfile, type MyLinkRequest } from "../../types";
 
 export function boardLabel(board: string): string {
   return BOARDS.find((b) => b.value === board)?.label ?? board;
@@ -10,7 +10,7 @@ export function boardLabel(board: string): string {
 
 /** Something only the child's account page can settle, so the list links there. */
 function needsAttention(c: ChildProfile): boolean {
-  return c.deletion_due !== null || !c.has_consent || c.link_requests > 0;
+  return c.deletion_due !== null || !canUseTutor(c) || c.link_requests > 0;
 }
 
 export function ParentHomePage() {
@@ -50,7 +50,7 @@ export function ParentHomePage() {
                 {c.deletion_due ? (
                   <span className="pill escalate">Being deleted</span>
                 ) : (
-                  !c.has_consent && <span className="pill contact_parent">Needs your approval</span>
+                  !canUseTutor(c) && <span className="pill contact_parent">Needs your approval</span>
                 )}
                 {!c.deletion_due && c.link_requests > 0 && (
                   <span className="pill contact_parent">Someone asked to be linked</span>

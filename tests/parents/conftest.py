@@ -19,6 +19,7 @@ def child() -> dict:
     return {
         "display_name": "Rafi",
         "grade": 7,
+        "date_of_birth": "2013-01-01",
         "board": "edexcel",
         "username": "rafi_7",
         "password": "child-password-123",

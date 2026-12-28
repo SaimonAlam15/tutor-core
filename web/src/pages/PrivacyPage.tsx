@@ -26,10 +26,10 @@ export function PrivacyPage() {
       <section className="panel">
         <h2>The short version</h2>
         <ul>
-          <li>Tutor is an AI maths tutor. A student needs a parent's agreement to use it.</li>
+          <li>Tutor is an AI maths tutor. A student needs a parent or guardian's permission to use it.</li>
           <li>
-            We keep what a student types and what the tutor replies, so they can carry on later and
-            parents can follow along.
+            We keep what a student types and what the tutor replies, so they can carry on later. A
+            parent only sees it if the student and the parent link their accounts.
           </li>
           <li>The student's questions go to OpenAI, whose AI writes the replies.</li>
           <li>We don't show ads, and we don't sell anyone's data.</li>
@@ -41,22 +41,29 @@ export function PrivacyPage() {
         <h2>For students</h2>
         <p>
           The tutor is a computer program, not a person, and it can make mistakes. Don't type your
-          full name, address, phone number, school or passwords. A parent linked to your account can
-          see your questions. If you write something that sounds like you may be in danger or being
+          full name, address, phone number, school or passwords. A parent who gives permission doesn't
+          see your questions or progress. A parent linked to your account does: that happens if they
+          made your account, or if you accept each other's invite. If you write something that sounds like you may be in danger or being
           hurt, a person on our team reads that conversation so they can help. It isn't shown to
-          your parents in the app, but our team may talk to them, or to someone else who can keep
-          you safe.
+          your parents in the app, but our team may contact a parent, including the one who gave
+          permission, or someone else who can keep you safe.
         </p>
       </section>
 
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>About a student:</strong> name, username or email, grade, exam board, language and
-          the interests they enter.
+          <strong>About a student:</strong> name, username or email, date of birth, grade, exam board,
+          language and the interests they enter.
         </li>
         <li>
-          <strong>About a parent:</strong> name, email, and which children they're linked to.
+          <strong>About a parent with an account:</strong> name, email, and which children they're
+          linked to.
+        </li>
+        <li>
+          <strong>About a parent who gives permission through a link:</strong> name, and a phone
+          number or email. We use it only if we're worried about the student's safety, or about the
+          permission itself.
         </li>
         <li>
           <strong>From using the tutor:</strong> questions, answers, the tutor's replies and when
@@ -72,9 +79,18 @@ export function PrivacyPage() {
         </li>
       </ul>
 
+      <h2>Permission</h2>
+      <p>
+        A parent or guardian gives permission from their own account, or through a link the student
+        sends them, which needs no account. A student under 13 can't start any other way. For a
+        student of 13 or over, the app may instead ask the student to confirm that a parent has
+        agreed. We record who answered, when, and which version of this notice they saw. We use the
+        date of birth to know which of these applies, and the parent can correct it.
+      </p>
+
       <h2>Why we use it</h2>
       <p>
-        To run the tutor, show parents their child's progress, keep students safe, fix mistakes and
+        To run the tutor, show linked parents their child's progress, keep students safe, fix mistakes and
         understand what the app costs to run. Nothing else.
       </p>
 
@@ -93,7 +109,7 @@ export function PrivacyPage() {
         <li>
           <strong>OpenAI</strong>, a company outside Bangladesh, receives the student's questions,
           messages and photos, with their grade, board, language and interests. We don't send the
-          name, username or email on the account. By default OpenAI doesn't train its AI on this
+          name, date of birth, username or email on the account. By default OpenAI doesn't train its AI on this
           data, and keeps it for up to 30 days to check for misuse, or longer if the law or
           someone's safety requires it.
         </li>
@@ -113,13 +129,14 @@ export function PrivacyPage() {
       <h2>Your choices</h2>
       <ul>
         <li>
-          <strong>Parents</strong> can withdraw their agreement or delete a child's account from the
-          child's "Account and privacy" page. After withdrawing, the child can't use the tutor, and
+          <strong>Parents</strong> can withdraw their permission or delete a child's account: from
+          the child's "Account and privacy" page, or, without an account, from the private link they
+          got when they agreed. If you lost that link, contact {us}. After withdrawing, the child can't use the tutor, and
           their past work stays until you delete it.
         </li>
         <li>
           <strong>Everyone</strong> can correct their profile or delete their own account from their
-          profile page. To change the email or username you sign in with, contact {us}.
+          profile page. To change your date of birth, or the email or username you sign in with, contact {us}.
         </li>
         <li>To get a copy of your data, or for any question or complaint, contact {us}.</li>
       </ul>

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ from .models import LinkRequest, Parent, RequestStatus
 from .repository import InviteRepository, LinkRequestRepository, ParentRepository
 from .schemas import (
     AdminAdult,
+    AdminConsenter,
     AdminFamily,
     ChildAdults,
     LinkedAdult,
@@ -47,6 +48,10 @@ class RequestNotFound(Exception):
 
 
 class LinkNotFound(Exception):
+    pass
+
+
+class StudentNotFound(Exception):
     pass
 
 
@@ -135,13 +140,13 @@ class LinkService:
         ]
 
     def end_consent_from(self, parent: Parent, student: Student, by: User) -> None:
-        """When a parent stops being linked, their consent ends too: whoever agreed to a
-        student using the tutor is always someone who can still see how it's used."""
+        """When a parent stops being linked, the permission they gave from their account ends
+        too: afterwards they couldn't withdraw it, and staff couldn't reach them."""
         if any(
             c.withdrawn_at is None and c.given_by_user_id == parent.user_id
             for c in student.consents
         ):
-            self.student_service.withdraw_consent(student, by)
+            self.student_service.consent.withdraw(student, by, refused=False)
 
     # --- admins (these commit)
 
@@ -174,6 +179,41 @@ class LinkService:
         self.db.commit()
         return self._family(student)
 
+    # For a parent who gave permission without an account and lost their private link, or a
+    # student with no parent in the app. Check who's asking first: nothing here can.
+
+    def admin_withdraw(self, student_id: uuid.UUID, admin: User) -> AdminFamily:
+        """On a parent's behalf. Raises StudentNotFound, like the three below."""
+        student = self._student(student_id)
+        self.student_service.consent.withdraw(student, admin)
+        return self._saved(student, admin, "withdrew the permission of")
+
+    def admin_delete(self, student_id: uuid.UUID, admin: User) -> AdminFamily:
+        student = self._student(student_id)
+        self.student_service.auth.request_deletion(student.user)
+        return self._saved(student, admin, "asked to delete")
+
+    def admin_keep(self, student_id: uuid.UUID, admin: User) -> AdminFamily:
+        student = self._student(student_id)
+        student.user.deletion_requested_at = None
+        return self._saved(student, admin, "cancelled the deletion of")
+
+    def admin_birth_date(self, student_id: uuid.UUID, admin: User, born: date) -> AdminFamily:
+        student = self._student(student_id)
+        student.date_of_birth = born
+        return self._saved(student, admin, "changed the date of birth of")
+
+    def _student(self, student_id: uuid.UUID) -> Student:
+        student = self.students.get(student_id)
+        if student is None:
+            raise StudentNotFound(student_id)
+        return student
+
+    def _saved(self, student: Student, admin: User, what: str) -> AdminFamily:
+        self.db.commit()
+        log.warning("admin %s %s student %s", admin.id, what, student.id)
+        return self._family(student)
+
     # --- helpers
 
     def _check_room(self, student: Student, linked: int) -> None:
@@ -199,12 +239,18 @@ class LinkService:
         ]
 
     def _family(self, student: Student) -> AdminFamily:
+        contact = self.student_service.consent.contact(student)
         return AdminFamily(
             student_id=student.id,
             display_name=student.display_name,
             grade=student.grade,
             login=student.user.username or student.user.email or "",
-            has_consent=student.has_consent,
+            date_of_birth=student.date_of_birth,
+            permission=self.student_service.consent.permission(student),
+            permission_from=AdminConsenter(name=contact[0], contact=contact[1])
+            if contact
+            else None,
+            deletion_due=self.student_service.auth.deletion_due(student.user),
             adults=[
                 AdminAdult(
                     parent_id=p.id, display_name=p.display_name, email=u.email, linked_at=since

@@ -18,8 +18,9 @@ export function SignupPage() {
           <>
             {pilot.required && <PilotCodeField code={pilot.code} setCode={pilot.setCode} />}
             <p className="small muted">
-              A parent needs to approve your account before you can use the tutor. We'll give you a
-              link to send them. Read our{" "}
+              A parent or guardian needs to agree before you can use the tutor. We'll give you a
+              link to send them. They don't need an account, and they won't see your questions. Read
+              our{" "}
               <Link to="/privacy" target="_blank">
                 privacy notice
               </Link>

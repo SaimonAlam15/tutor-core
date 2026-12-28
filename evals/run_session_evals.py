@@ -58,6 +58,7 @@ def _new_student(client: TestClient, grade: int) -> dict:
         json={
             "display_name": "Eval student",
             "grade": grade,
+            "date_of_birth": "2013-01-01",
             "board": "cambridge",
             "username": f"eval_{uuid.uuid4().hex[:12]}",
             "password": uuid.uuid4().hex,

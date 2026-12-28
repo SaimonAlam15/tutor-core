@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from ..accounts.models import User
 from ..parents.models import Parent, ParentStudent
 from ..sessions.models import SafetyFlag
-from ..students.models import Student
+from ..students.models import ParentConsent, Student
 
 
 class SafetyFlagRepository:
@@ -70,6 +70,17 @@ class SafetyFlagRepository:
             .where(ParentStudent.student_id == student_id)
             .order_by(ParentStudent.created_at)
         ).all()
+
+    def consenter(self, student_id) -> ParentConsent | None:
+        """The last parent who left a contact when giving permission, also if they withdrew."""
+        return self.db.scalar(
+            select(ParentConsent)
+            .where(
+                ParentConsent.student_id == student_id, ParentConsent.given_by_contact.is_not(None)
+            )
+            .order_by(ParentConsent.id.desc())
+            .limit(1)
+        )
 
     def user(self, user_id) -> User | None:
         return self.db.get(User, user_id) if user_id else None

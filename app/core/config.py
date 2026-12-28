@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # privacy: who runs the app and how to reach them, shown in the privacy notice
     # (e.g. "Tutor team, privacy@example.com")
     privacy_contact: str | None = None
+    # how a student aged 13 or over shows that a parent agreed. parent_link: a parent agrees
+    # themselves, through a link or a linked account. student_tick: the student ticks that they
+    # have permission. Under 13 always needs the parent.
+    teen_consent: Literal["parent_link", "student_tick"] = "parent_link"
     # days between asking to delete an account and app.privacy.purge erasing its data. The
     # privacy notice says 7: change both together
     deletion_grace_days: int = Field(default=7, ge=0, le=7)

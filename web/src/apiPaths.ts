@@ -9,5 +9,6 @@ export const API_PATHS = [
   "/students",
   "/parents",
   "/invites",
+  "/consents",
   "/reports",
 ];

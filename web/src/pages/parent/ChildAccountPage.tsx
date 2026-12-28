@@ -5,7 +5,7 @@ import { ChildAdults } from "../../components/ChildAdults";
 import { ConsentCheck } from "../../components/ConsentCheck";
 import { DeleteAccountPanel } from "../../components/DeleteAccountPanel";
 import { formatDate } from "../../format";
-import type { ChildProfile } from "../../types";
+import { canUseTutor, type ChildProfile } from "../../types";
 
 /** /child/:childId/account: consent, who can see the child, and deleting the child's account. */
 export function ChildAccountPage() {
@@ -37,6 +37,7 @@ export function ChildAccountPage() {
 
   if (!child) return error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>;
   const name = child.display_name;
+  const adult = child.permission === "not_needed"; // then only they decide about their account
 
   return (
     <>
@@ -56,15 +57,17 @@ export function ChildAccountPage() {
             <strong>This account is being deleted.</strong> {name} can't sign in, and everything in
             the account will be deleted for good after {formatDate(child.deletion_due)}.
           </p>
-          <button onClick={() => change("deletion", "DELETE")} disabled={busy}>
-            Keep the account
-          </button>
+          {!adult && (
+            <button onClick={() => change("deletion", "DELETE")} disabled={busy}>
+              Keep the account
+            </button>
+          )}
         </section>
       ) : (
         <>
-          <section className="panel">
+          {!adult && <section className="panel">
             <h2>Your agreement</h2>
-            {child.has_consent ? (
+            {canUseTutor(child) ? (
               <>
                 <p>
                   A parent has agreed to {name} using the AI tutor. You can read the{" "}
@@ -96,18 +99,18 @@ export function ChildAccountPage() {
                 </button>
               </form>
             )}
-          </section>
+          </section>}
 
           <ChildAdults childId={child.id} name={name} />
 
-          <DeleteAccountPanel<ChildProfile>
+          {!adult && <DeleteAccountPanel<ChildProfile>
             title={`Delete ${name}'s account`}
             path={`${url}/deletion`}
             onDeleted={setChild}
           >
             {name} is signed out straight away. You then have 7 days to change your mind before
             their profile, questions and progress are erased for good.
-          </DeleteAccountPanel>
+          </DeleteAccountPanel>}
         </>
       )}
     </>

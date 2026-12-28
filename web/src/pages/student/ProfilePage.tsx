@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ApiError, api, logout } from "../../api";
 import { DeleteAccountPanel } from "../../components/DeleteAccountPanel";
 import { InviteLinkPanel } from "../../components/InviteLinkPanel";
+import { formatDate } from "../../format";
 import {
   BOARDS,
   type Board,
@@ -120,6 +121,9 @@ export function ProfilePage() {
             placeholder="football, drawing, cricket"
           />
         </label>
+        {draft.date_of_birth && (
+          <p className="small muted">Date of birth: {formatDate(draft.date_of_birth)}</p>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -132,7 +136,7 @@ export function ProfilePage() {
 
       <InviteLinkPanel
         title="Invite a parent"
-        description="A linked parent gets a report of what you've practised. They don't see anything until they accept your link."
+        description="This is up to you. A linked parent sees your progress and your conversations with the tutor. They don't see anything until they accept your link."
       />
 
       <DeleteAccountPanel

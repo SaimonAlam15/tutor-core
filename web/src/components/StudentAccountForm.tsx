@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ApiError } from "../api";
 import { BOARDS, type Board, GRADES, type Language, LANGUAGES } from "../types";
+import { BirthDateField } from "./BirthDateField";
 
 type LoginKind = "username" | "email";
 
@@ -8,6 +9,7 @@ type LoginKind = "username" | "email";
 export interface StudentAccountBody {
   display_name: string;
   grade: number;
+  date_of_birth: string;
   board: Board;
   language: Language;
   interests: string;
@@ -33,6 +35,7 @@ export function StudentAccountForm({
 }) {
   const [displayName, setDisplayName] = useState("");
   const [grade, setGrade] = useState(8);
+  const [born, setBorn] = useState("");
   const [board, setBoard] = useState<Board>("cambridge");
   const [language, setLanguage] = useState<Language>("English");
   const [interests, setInterests] = useState("");
@@ -50,6 +53,7 @@ export function StudentAccountForm({
       await onSubmit({
         display_name: displayName.trim(),
         grade,
+        date_of_birth: born,
         board,
         language,
         interests: interests.trim(),
@@ -74,6 +78,7 @@ export function StudentAccountForm({
           required
         />
       </label>
+      <BirthDateField value={born} onChange={setBorn} />
       <div className="two-col">
         <label>
           Grade

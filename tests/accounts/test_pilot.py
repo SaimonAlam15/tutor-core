@@ -13,6 +13,7 @@ SECRET = "test-secret-that-is-at-least-32-bytes-long"
 STUDENT = {
     "display_name": "Ali",
     "grade": 8,
+    "date_of_birth": "2013-01-01",
     "board": "cambridge",
     "username": "ali_8",
     "password": "correct-horse-battery",

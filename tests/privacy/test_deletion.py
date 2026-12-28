@@ -161,7 +161,13 @@ def test_an_unreviewed_safety_flag_is_erased_on_time_too(flagged, db_factory):  
 
 def test_flags_about_to_be_erased_come_first_with_the_date(flagged, db_factory):  # noqa: F811
     client, admin, parent, kid, _, _ = flagged  # Rafi's flag is the older one
-    mim = {"display_name": "Mim", "grade": 9, "board": "edexcel", "username": "mim_9"}
+    mim = {
+        "display_name": "Mim",
+        "grade": 9,
+        "date_of_birth": "2012-01-01",
+        "board": "edexcel",
+        "username": "mim_9",
+    }
     r = client.post(
         "/parents/me/children", json={**mim, **CONFIRM, "consent": True}, headers=parent
     )

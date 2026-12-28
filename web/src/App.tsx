@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { logout, refresh } from "./api";
 import { useAuth } from "./auth";
 import { FamiliesPage } from "./pages/admin/FamiliesPage";
@@ -14,12 +14,22 @@ import { ChildPage } from "./pages/parent/ChildPage";
 import { ChildSessionPage } from "./pages/parent/ChildSessionPage";
 import { ParentHomePage } from "./pages/parent/ParentHomePage";
 import { ParentProfilePage } from "./pages/parent/ParentProfilePage";
+import { ManagePermissionPage } from "./pages/ManagePermissionPage";
+import { PermissionPage } from "./pages/PermissionPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { ParentSignupPage } from "./pages/ParentSignupPage";
 import { SignupPage } from "./pages/SignupPage";
 import { HomePage } from "./pages/student/HomePage";
 import { ProfilePage } from "./pages/student/ProfilePage";
 import { SessionPage } from "./pages/student/SessionPage";
+
+/** A parent's permission links work signed out, and also on a phone where someone is signed in. */
+const PERMISSION_ROUTES = (
+  <>
+    <Route path="/permission/:token" element={<PermissionPage />} />
+    <Route path="/permission/manage/:token" element={<ManagePermissionPage />} />
+  </>
+);
 
 function AdminOnly({ role }: { role: string | null }) {
   return (
@@ -79,6 +89,7 @@ function AdminApp() {
           <Route path="/admin/families" element={<FamiliesPage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          {PERMISSION_ROUTES}
           <Route path="*" element={<Fallback home="/admin/safety" />} />
         </Routes>
       </main>
@@ -109,6 +120,7 @@ function StudentApp() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          {PERMISSION_ROUTES}
           <Route path="/admin/*" element={<AdminOnly role="student" />} />
           <Route path="*" element={<Fallback />} />
         </Routes>
@@ -143,6 +155,7 @@ function ParentApp() {
           <Route path="/profile" element={<ParentProfilePage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          {PERMISSION_ROUTES}
           <Route path="/admin/*" element={<AdminOnly role="parent" />} />
           <Route path="*" element={<Fallback />} />
         </Routes>
@@ -173,6 +186,15 @@ function SignedOut() {
           </main>
         }
       />
+      <Route
+        element={
+          <main>
+            <Outlet />
+          </main>
+        }
+      >
+        {PERMISSION_ROUTES}
+      </Route>
       <Route path="*" element={<LoginPage />} />
     </Routes>
   );

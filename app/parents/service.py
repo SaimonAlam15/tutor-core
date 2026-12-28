@@ -13,9 +13,8 @@ from ..accounts.repository import UserRepository
 from ..accounts.security import hash_token, new_opaque_token
 from ..accounts.service import AuthService
 from ..core.config import Settings
-from ..students.models import Student
+from ..students.models import Permission, Student
 from ..students.repository import StudentRepository
-from ..students.schemas import StudentProfile
 from ..students.service import StudentService
 from .links import LinkService
 from .models import LinkInvite, Parent
@@ -34,6 +33,11 @@ from .schemas import (
 
 class ChildNotFound(Exception):
     """Not a child of this parent (or no such student): the same answer, so ids can't be probed."""
+
+
+class ChildIsAdult(Exception):
+    """See ConsentService.is_adult: only the student decides about their account then. Safe to
+    show the client."""
 
 
 class ParentService:
@@ -79,7 +83,7 @@ class ParentService:
         """
         child = self.students.create(data)
         self.parents.link(parent.id, child.id)
-        self.students.give_consent(child, self._user(parent))
+        self.students.consent.give(child, self._user(parent))
         self.db.commit()
         return self._profile(child)
 
@@ -92,27 +96,28 @@ class ParentService:
 
     def give_consent(self, parent: Parent, student_id: uuid.UUID) -> ChildProfile:
         child = self._child(parent, student_id)
-        self.students.give_consent(child, self._user(parent))
+        self.students.consent.give(child, self._user(parent))
         self.db.commit()
         return self._profile(child)
 
     def withdraw_consent(self, parent: Parent, student_id: uuid.UUID) -> ChildProfile:
         """Any linked parent can withdraw, whoever agreed."""
         child = self._child(parent, student_id)
-        self.students.withdraw_consent(child, self._user(parent))
+        self.students.consent.withdraw(child, self._user(parent))
         self.db.commit()
         return self._profile(child)
 
     def request_child_deletion(self, parent: Parent, student_id: uuid.UUID) -> ChildProfile:
-        child = self._child(parent, student_id)
+        """Raises ChildIsAdult."""
+        child = self._minor(parent, student_id)
         self.auth.request_deletion(child.user)
         self.db.commit()
         return self._profile(child)
 
     def cancel_child_deletion(self, parent: Parent, student_id: uuid.UUID) -> ChildProfile:
         """Any linked parent can, during the waiting period, so one parent can't delete the
-        child's work without the other having time to stop it."""
-        child = self._child(parent, student_id)
+        child's work without the other having time to stop it. Raises ChildIsAdult."""
+        child = self._minor(parent, student_id)
         child.user.deletion_requested_at = None
         self.db.commit()
         return self._profile(child)
@@ -146,8 +151,16 @@ class ParentService:
             raise ChildNotFound(student_id)
         return child
 
+    def _minor(self, parent: Parent, student_id: uuid.UUID) -> Student:
+        child = self._child(parent, student_id)
+        if self.students.consent.is_adult(child):
+            raise ChildIsAdult(
+                f"{child.display_name} is 18 or over, so only they can do this from their account"
+            )
+        return child
+
     def _profile(self, child: Student) -> ChildProfile:
-        base = StudentProfile.model_validate(child)
+        base = self.students.consent.profile(child)
         return ChildProfile(
             **base.model_dump(),
             deletion_due=self.auth.deletion_due(child.user),
@@ -225,6 +238,9 @@ class InviteService:
             inviter_role=inviter_role,
             invitee_role=invite.invitee_role,
             expires_at=invite.expires_at,
+            needs_consent=inviter_role == Role.STUDENT
+            and self.student_service.consent.permission(inviter)
+            not in (Permission.NOT_NEEDED, Permission.GIVEN),
         )
 
     def accept(self, user: User, raw: str, *, consent: bool = False) -> InviteAccepted:
@@ -239,7 +255,7 @@ class InviteService:
         parent, student = (mine, theirs) if user.role == Role.PARENT else (theirs, mine)
         linked = self.links.link_or_ask(parent, student)
         if linked and consent and user.role == Role.PARENT:
-            self.student_service.give_consent(student, user)
+            self.student_service.consent.give(student, user)
         invite.used_at = datetime.now(UTC)
         invite.used_by_user_id = user.id
         self.db.commit()

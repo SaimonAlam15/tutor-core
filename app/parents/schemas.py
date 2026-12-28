@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from ..accounts.models import Role
 from ..accounts.schemas import Password
+from ..students.models import Permission
 from ..students.schemas import StudentAccountCreate, StudentProfile
 from .models import ReportFrequency
 
@@ -89,12 +90,22 @@ class AdminAdult(BaseModel):
     linked_at: datetime
 
 
+class AdminConsenter(BaseModel):
+    """The last parent who agreed through a link, without an account."""
+
+    name: str
+    contact: str
+
+
 class AdminFamily(BaseModel):
     student_id: uuid.UUID
     display_name: str
     grade: int
     login: str
-    has_consent: bool
+    date_of_birth: date | None
+    permission: Permission
+    permission_from: AdminConsenter | None
+    deletion_due: datetime | None
     adults: list[AdminAdult]
     requests: list[LinkRequestView]
 
@@ -114,6 +125,8 @@ class InvitePreview(BaseModel):
     inviter_role: Role
     invitee_role: Role
     expires_at: datetime
+    # the invite is from a student who still needs a parent's permission, so ask for it too
+    needs_consent: bool
 
 
 class AcceptInvite(BaseModel):

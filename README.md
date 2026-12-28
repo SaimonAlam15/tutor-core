@@ -276,6 +276,7 @@ MAX_TURNS_PER_SESSION=30      # tutor turns in one question; 0 = none
 LOGIN_MAX_FAILURES=10         # failed sign-ins per IP + login ...
 LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429 + Retry-After
 PRIVACY_CONTACT="Tutor team, privacy@example.com"   # shown in the privacy notice; production needs it
+TEEN_CONSENT=parent_link   # or student_tick: from 13, the student confirms that a parent agreed
 ```
 
 - `GET /auth/signup-options` tells the sign-up screens whether to show the pilot code box.
@@ -287,15 +288,32 @@ PRIVACY_CONTACT="Tutor team, privacy@example.com"   # shown in the privacy notic
 
 ### Parent consent, privacy and deleting accounts
 
-- **Consent:** a student can't start or continue a tutor session, or send a photo, until a linked parent
-  agrees to the privacy notice (403 before that). Parents agree when they create a child's account, when
-  they accept the child's invite, or on the child's "Account and privacy" page, where they can also
-  withdraw. Every consent is kept in `parent_consents` with the notice version, who gave it and when.
+- **Permission is separate from linking.** A linked parent sees the student's progress and conversations.
+  A parent who only gives permission needs no account and sees nothing of the work. Students can always
+  sign up alone; linking a parent is their choice.
+- **Who needs it:** `app/students/consent.py` holds the rules. Without permission, starting or continuing a
+  session or sending a photo answers 403.
+
+  | Date of birth says | What's needed |
+  | --- | --- |
+  | under 13 | a parent agrees themselves |
+  | 13 or over | `TEEN_CONSENT=parent_link` (default): the same. `student_tick`: the student ticks that a parent agreed |
+  | 18 or over, above grade 10 | nothing. Sign-up only offers grades 6 to 10, so this can't happen yet |
+
+  The date of birth is what the student typed. They can't change it, and the parent can correct it when
+  they agree through the link. Accounts from before the question are asked once, on the home page.
+- **How a parent agrees:** by creating the child's account, when accepting the child's invite, on the
+  child's "Account and privacy" page, or without an account through a one-use link the student sends
+  (`/app/permission/<token>`, valid for `INVITE_DAYS`). On the link they can also disagree. To agree there
+  they leave a name and a phone number or email, which staff see next to a safety flag. They get a private
+  link (`/app/permission/manage/<token>`) to take it back or delete the account.
+- **After a parent says no** or withdraws, the tick box isn't enough: a parent has to agree again. Every
+  answer is kept in `parent_consents` with the notice version, how it was given and when.
 - **Privacy notice:** `web/src/pages/PrivacyPage.tsx`, at `/app/privacy`. When its meaning changes, change
-  `PRIVACY_NOTICE_VERSION` in both `web/src/privacy.ts` and `app/students/service.py`. Consents already
+  `PRIVACY_NOTICE_VERSION` in both `web/src/privacy.ts` and `app/students/consent.py`. Consents already
   given stay active; asking parents again after a change isn't built.
 - **Deleting an account:** students and parents delete their own, and a linked parent can delete a child's.
-  The account closes at once, and a linked parent can undo a child's deletion for `DELETION_GRACE_DAYS`
+  The account closes at once, and a parent (linked, or with the private link) can undo a child's deletion for `DELETION_GRACE_DAYS`
   (7). After that this command erases the data for good. **Nothing runs it by itself, so schedule it daily
   wherever the app is hosted:**
 
@@ -315,6 +333,8 @@ uv run python -m app.privacy.purge             # --dry-run only counts them; `ma
 - At most `MAX_PARENTS_PER_CHILD` (3) adults per child. Every linked parent sees who the others are.
 - Parents can't remove each other. Admins do, at `/app/admin/families`, where they can also answer a
   request if the linked parent can't be reached. If the removed adult gave the consent, it ends too.
+- The same page counts the students who are still waiting for permission, and lets an admin take back a
+  permission, delete or keep an account, or correct a date of birth when a parent or student asks.
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),

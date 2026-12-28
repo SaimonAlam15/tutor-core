@@ -1,17 +1,18 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api, apiStream } from "../../api";
-import { InviteLinkPanel } from "../../components/InviteLinkPanel";
 import { MathQuestionInput } from "../../components/MathQuestionInput";
+import { PermissionPanel } from "../../components/PermissionPanel";
 import { PhotoPicker } from "../../components/PhotoPicker";
 import { formatTime } from "../../format";
 import { MathText } from "../../MathText";
-import type {
-  SessionDetail,
-  SessionMode,
-  SessionStatus,
-  SessionSummary,
-  StudentProfile,
+import {
+  canUseTutor,
+  type SessionDetail,
+  type SessionMode,
+  type SessionStatus,
+  type SessionSummary,
+  type StudentProfile,
 } from "../../types";
 
 const MODE_KEY = "tutor.mode";
@@ -53,13 +54,13 @@ export function HomePage() {
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // no parent has agreed yet, so the server would refuse any question
-  const [needsParent, setNeedsParent] = useState(false);
+  // for whether they may use the tutor yet; the server checks it on every question too
+  const [student, setStudent] = useState<StudentProfile | null>(null);
 
   useEffect(() => {
     api<StudentProfile>("/students/me")
-      .then((p) => setNeedsParent(p.has_consent === false))
-      .catch(() => {}); // the server still checks
+      .then(setStudent)
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -109,11 +110,8 @@ export function HomePage() {
 
   return (
     <>
-      {needsParent ? (
-        <InviteLinkPanel
-          title="Ask a parent to approve your account"
-          description="You can ask the tutor questions once a parent or guardian agrees. If your parent's account is already linked with yours, ask them to open Tutor and approve. If not, send them this link."
-        />
+      {student && !canUseTutor(student) ? (
+        <PermissionPanel student={student} onChange={setStudent} />
       ) : (
         <form className="panel ask" onSubmit={start}>
           <h1>What do you want to work on?</h1>
@@ -226,7 +224,7 @@ export function HomePage() {
       {sessions === null && !loadError && <p className="muted">Loading…</p>}
       {sessions?.length === 0 && (
         <p className="muted">
-          {needsParent ? "Nothing yet." : "Nothing yet. Ask your first question above."}
+          {student && !canUseTutor(student) ? "Nothing yet." : "Nothing yet. Ask your first question above."}
         </p>
       )}
       {sessions && sessions.length > 0 && (
