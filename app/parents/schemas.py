@@ -50,6 +50,53 @@ class ChildProfile(StudentProfile):
     """What a parent sees about a linked child's account."""
 
     deletion_due: datetime | None  # set while the account is waiting to be deleted
+    link_requests: int  # adults waiting for this parent to approve them
+
+
+class LinkedAdult(BaseModel):
+    parent_id: uuid.UUID
+    display_name: str
+    linked_at: datetime
+    is_you: bool
+
+
+class LinkRequestView(BaseModel):
+    """An adult asking to be linked. The email helps the parent check who it really is."""
+
+    id: int
+    display_name: str
+    email: str | None
+    asked_at: datetime
+
+
+class ChildAdults(BaseModel):
+    adults: list[LinkedAdult]
+    requests: list[LinkRequestView]
+    limit: int  # the most adults one child can have
+
+
+class MyLinkRequest(BaseModel):
+    """A link this parent is waiting for."""
+
+    child_name: str
+    asked_at: datetime
+
+
+class AdminAdult(BaseModel):
+    parent_id: uuid.UUID
+    display_name: str
+    email: str | None
+    linked_at: datetime
+
+
+class AdminFamily(BaseModel):
+    student_id: uuid.UUID
+    display_name: str
+    grade: int
+    login: str
+    has_consent: bool
+    adults: list[AdminAdult]
+    requests: list[LinkRequestView]
 
 
 class InviteCreated(BaseModel):
@@ -79,3 +126,4 @@ class InviteAccepted(BaseModel):
     parent_id: uuid.UUID
     student_id: uuid.UUID
     linked_with: str  # the other person's display name
+    status: Literal["linked", "waiting"]  # waiting: the child's other parent decides

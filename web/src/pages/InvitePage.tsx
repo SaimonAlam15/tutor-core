@@ -20,7 +20,7 @@ export function InvitePage() {
   const navigate = useNavigate();
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [linked, setLinked] = useState<string | null>(null);
+  const [linked, setLinked] = useState<InviteAccepted | null>(null);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false); // parents only: consent for the child
 
@@ -45,7 +45,7 @@ export function InvitePage() {
         ...(role === "parent" ? { body: JSON.stringify({ consent: agreed }) } : {}),
       });
       forgetInvite();
-      setLinked(res.linked_with);
+      setLinked(res);
     } catch (err) {
       setError(err instanceof ApiError ? (GONE[err.status] ?? err.detail) : "Could not reach the server.");
     } finally {
@@ -62,7 +62,19 @@ export function InvitePage() {
     if (linked) {
       return (
         <>
-          <p>You're now linked with {linked}.</p>
+          {linked.status === "linked" ? (
+            <p>You're now linked with {linked.linked_with}.</p>
+          ) : role === "parent" ? (
+            <p>
+              Almost done. {linked.linked_with} already has a parent linked, so that parent needs to
+              approve you first. They'll see your name and email when they open Tutor.
+            </p>
+          ) : (
+            <p>
+              Almost done. You already have a parent linked, so they need to approve{" "}
+              {linked.linked_with} first. Ask them to open Tutor.
+            </p>
+          )}
           <Link to="/" className="button">
             Continue
           </Link>

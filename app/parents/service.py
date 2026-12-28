@@ -17,9 +17,11 @@ from ..students.models import Student
 from ..students.repository import StudentRepository
 from ..students.schemas import StudentProfile
 from ..students.service import StudentService
+from .links import LinkService
 from .models import LinkInvite, Parent
 from .repository import InviteRepository, ParentRepository
 from .schemas import (
+    ChildAdults,
     ChildCreate,
     ChildProfile,
     InviteAccepted,
@@ -41,11 +43,13 @@ class ParentService:
         parents: ParentRepository,
         students: StudentService,
         auth: AuthService,
+        links: LinkService,
     ) -> None:
         self.db = db
         self.parents = parents
         self.students = students
         self.auth = auth
+        self.links = links
 
     def register(self, data: ParentRegisterRequest) -> tuple[str, str]:
         """Creates the parent and signs them in. Raises LoginTaken. One commit (issue_tokens)."""
@@ -113,22 +117,28 @@ class ParentService:
         self.db.commit()
         return self._profile(child)
 
+    def adults(self, parent: Parent, student_id: uuid.UUID) -> ChildAdults:
+        """Everyone who can see the child, so no one is linked without the others knowing."""
+        return self.links.adults(parent, self._child(parent, student_id))
+
+    def answer_request(
+        self, parent: Parent, student_id: uuid.UUID, request_id: int, *, approve: bool
+    ) -> ChildAdults:
+        """Any linked parent can approve or decline. Raises RequestNotFound or TooManyAdults."""
+        child = self._child(parent, student_id)
+        self.links.answer(child, request_id, self._user(parent), approve=approve)
+        self.db.commit()
+        return self.links.adults(parent, child)
+
     def request_deletion(self, parent: Parent) -> datetime:
         """The parent deletes their own account; the children's accounts stay. Returns when the
         data goes."""
         user = self._user(parent)
         for child in self.parents.children(parent.id, gone_before=self._gone_before()):
-            self._drop_consent_from(parent, child)
+            self.links.end_consent_from(parent, child, user)
         self.auth.request_deletion(user)
         self.db.commit()
         return self.auth.deletion_due(user)
-
-    def _drop_consent_from(self, parent: Parent, child: Student) -> None:
-        """When a parent stops being linked, their consent ends too: whoever agreed to a
-        student using the tutor is always someone who can still see how it's used."""
-        user = self._user(parent)
-        if any(c.withdrawn_at is None and c.given_by_user_id == user.id for c in child.consents):
-            self.students.withdraw_consent(child, user)
 
     def _child(self, parent: Parent, student_id: uuid.UUID) -> Student:
         child = self.parents.child(parent.id, student_id, gone_before=self._gone_before())
@@ -138,7 +148,11 @@ class ParentService:
 
     def _profile(self, child: Student) -> ChildProfile:
         base = StudentProfile.model_validate(child)
-        return ChildProfile(**base.model_dump(), deletion_due=self.auth.deletion_due(child.user))
+        return ChildProfile(
+            **base.model_dump(),
+            deletion_due=self.auth.deletion_due(child.user),
+            link_requests=self.links.waiting_count(child),
+        )
 
     def _user(self, parent: Parent) -> User:
         return self.auth.users.get(parent.user_id)
@@ -159,10 +173,6 @@ class InviteWrongRole(Exception):
     pass
 
 
-class AlreadyLinked(Exception):
-    pass
-
-
 _OTHER_ROLE = {Role.PARENT: Role.STUDENT, Role.STUDENT: Role.PARENT}
 
 
@@ -176,6 +186,7 @@ class InviteService:
         parents: ParentRepository,
         students: StudentRepository,
         student_service: StudentService,
+        links: LinkService,
         users: UserRepository,
         settings: Settings,
     ) -> None:
@@ -184,6 +195,7 @@ class InviteService:
         self.parents = parents
         self.students = students
         self.student_service = student_service
+        self.links = links
         self.users = users
         self.settings = settings
 
@@ -216,7 +228,8 @@ class InviteService:
         )
 
     def accept(self, user: User, raw: str, *, consent: bool = False) -> InviteAccepted:
-        """Links the two accounts and uses up the invite, in one commit. consent: a parent also
+        """Links the two accounts (or asks the child's parent to approve it) and uses up the
+        invite, in one commit. Raises AlreadyLinked or TooManyAdults. consent: a parent also
         agrees to the child using the tutor (they can do it later from the child's page too)."""
         invite = self._usable(raw, for_update=True)
         if user.role != invite.invitee_role:
@@ -224,16 +237,17 @@ class InviteService:
         mine = self._profile(user.id, user.role)
         theirs = self._profile(invite.created_by_user_id, _OTHER_ROLE[user.role])
         parent, student = (mine, theirs) if user.role == Role.PARENT else (theirs, mine)
-        if self.parents.is_linked(parent.id, student.id):
-            raise AlreadyLinked("these accounts are already linked")
-        self.parents.link(parent.id, student.id)
-        if consent and user.role == Role.PARENT:
+        linked = self.links.link_or_ask(parent, student)
+        if linked and consent and user.role == Role.PARENT:
             self.student_service.give_consent(student, user)
         invite.used_at = datetime.now(UTC)
         invite.used_by_user_id = user.id
         self.db.commit()
         return InviteAccepted(
-            parent_id=parent.id, student_id=student.id, linked_with=theirs.display_name
+            parent_id=parent.id,
+            student_id=student.id,
+            linked_with=theirs.display_name,
+            status="linked" if linked else "waiting",
         )
 
     def _usable(self, raw: str, *, for_update: bool = False) -> LinkInvite:

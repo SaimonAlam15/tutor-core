@@ -160,6 +160,37 @@ export interface ParentProfile {
 export interface ChildProfile extends StudentProfile {
   has_consent: boolean;
   deletion_due: string | null; // set while the account is waiting to be deleted
+  link_requests: number; // adults waiting for this parent to approve them
+}
+
+export interface LinkRequest {
+  id: number;
+  display_name: string;
+  email: string | null;
+  asked_at: string;
+}
+
+export interface ChildAdults {
+  adults: { parent_id: string; display_name: string; linked_at: string; is_you: boolean }[];
+  requests: LinkRequest[];
+  limit: number;
+}
+
+/** A child this parent is waiting to be linked to. */
+export interface MyLinkRequest {
+  child_name: string;
+  asked_at: string;
+}
+
+/** GET /admin/families */
+export interface AdminFamily {
+  student_id: string;
+  display_name: string;
+  grade: number;
+  login: string;
+  has_consent: boolean;
+  adults: { parent_id: string; display_name: string; email: string | null; linked_at: string }[];
+  requests: LinkRequest[];
 }
 
 export interface InvitePreview {
@@ -173,6 +204,7 @@ export interface InviteAccepted {
   parent_id: string;
   student_id: string;
   linked_with: string;
+  status: "linked" | "waiting"; // waiting: the child's other parent has to approve it
 }
 
 export interface ChildReport {

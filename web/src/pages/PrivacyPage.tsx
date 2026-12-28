@@ -82,7 +82,9 @@ export function PrivacyPage() {
       <ul>
         <li>
           <strong>Linked parents</strong> see the child's progress and conversations. Messages that
-          raised a safety worry are left out of what they see.
+          raised a safety worry are left out of what they see. They also see the names of the other
+          linked adults. A new adult can only join if a parent who is already linked approves, and
+          that parent sees their name and email.
         </li>
         <li>
           <strong>Our team</strong> reads conversations that raised a safety worry, and may look at

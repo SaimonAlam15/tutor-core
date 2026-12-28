@@ -1,12 +1,13 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
+import { ChildAdults } from "../../components/ChildAdults";
 import { ConsentCheck } from "../../components/ConsentCheck";
 import { DeleteAccountPanel } from "../../components/DeleteAccountPanel";
 import { formatDate } from "../../format";
 import type { ChildProfile } from "../../types";
 
-/** /child/:childId/account: consent, and deleting the child's account. */
+/** /child/:childId/account: consent, who can see the child, and deleting the child's account. */
 export function ChildAccountPage() {
   const { childId } = useParams();
   const url = `/parents/me/children/${childId}`;
@@ -96,6 +97,8 @@ export function ChildAccountPage() {
               </form>
             )}
           </section>
+
+          <ChildAdults childId={child.id} name={name} />
 
           <DeleteAccountPanel<ChildProfile>
             title={`Delete ${name}'s account`}

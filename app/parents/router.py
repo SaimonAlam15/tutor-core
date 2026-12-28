@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
@@ -13,21 +14,23 @@ from ..accounts.pilot import signup_code_ok
 from ..accounts.schemas import DeletionScheduled, TokenResponse
 from ..accounts.service import LoginTaken
 from ..core.config import Settings, get_settings
-from .deps import get_current_parent, get_invite_service, get_parent_service
+from .deps import get_current_parent, get_invite_service, get_link_service, get_parent_service
+from .links import AlreadyLinked, LinkService, RequestNotFound, TooManyAdults
 from .models import Parent
 from .schemas import (
     AcceptInvite,
+    ChildAdults,
     ChildCreate,
     ChildProfile,
     InviteAccepted,
     InviteCreated,
     InvitePreview,
+    MyLinkRequest,
     ParentProfile,
     ParentRegisterRequest,
     ParentUpdate,
 )
 from .service import (
-    AlreadyLinked,
     ChildNotFound,
     InviteGone,
     InviteNotFound,
@@ -193,6 +196,52 @@ def keep_child(
         return parents.cancel_child_deletion(parent, student_id)
 
 
+@router.get("/me/children/{student_id}/adults", response_model=ChildAdults, responses=_NOT_YOURS)
+def adults(
+    student_id: uuid.UUID,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildAdults:
+    """Everyone linked to the child, and anyone waiting to be."""
+    with _not_yours():
+        return parents.adults(parent, student_id)
+
+
+@router.post(
+    "/me/children/{student_id}/requests/{request_id}/{answer}",
+    response_model=ChildAdults,
+    responses={**_NOT_YOURS, 409: {"description": "The child has the most adults allowed"}},
+)
+def answer_request(
+    student_id: uuid.UUID,
+    request_id: int,
+    answer: Literal["approve", "decline"],
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildAdults:
+    """Let another adult see the child, or not. Any linked parent can answer, once."""
+    with _not_yours():
+        try:
+            return parents.answer_request(
+                parent, student_id, request_id, approve=answer == "approve"
+            )
+        except RequestNotFound:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND, "that request was already answered"
+            ) from None
+        except TooManyAdults as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+
+@router.get("/me/link-requests", response_model=list[MyLinkRequest])
+def my_link_requests(
+    parent: Parent = Depends(get_current_parent),
+    links: LinkService = Depends(get_link_service),
+) -> list[MyLinkRequest]:
+    """Children this parent is waiting to be linked to."""
+    return links.waiting_for(parent)
+
+
 # Invite links live here because only parents/ may import both students and accounts.
 invites_router = APIRouter(prefix="/invites", tags=["invites"])
 
@@ -232,7 +281,7 @@ def preview_invite(
     responses={
         403: {"description": "Signed in with the wrong role"},
         404: {"description": "Unknown invite"},
-        409: {"description": "Already linked"},
+        409: {"description": "Already linked or asked, or the child has the most adults allowed"},
         410: {"description": "Expired or used"},
     },
 )
@@ -250,5 +299,5 @@ def accept_invite(
         raise HTTPException(status.HTTP_410_GONE, str(exc)) from exc
     except InviteWrongRole as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
-    except AlreadyLinked as exc:
+    except (AlreadyLinked, TooManyAdults) as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

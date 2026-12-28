@@ -14,7 +14,7 @@ from .schemas import StudentAccountCreate, StudentRegisterRequest, StudentUpdate
 
 # The version of the privacy notice parents agree to. Change it here and in web/src/privacy.ts
 # whenever the notice's meaning changes (a test checks that the two match).
-PRIVACY_NOTICE_VERSION = "2026-12-28"
+PRIVACY_NOTICE_VERSION = "2026-12-28b"
 
 _PROFILE_FIELDS = {"display_name", "grade", "board", "language", "interests"}
 

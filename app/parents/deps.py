@@ -14,8 +14,9 @@ from ..core.db import get_db
 from ..students.deps import get_student_repo, get_student_service
 from ..students.repository import StudentRepository
 from ..students.service import StudentService
+from .links import LinkService
 from .models import Parent
-from .repository import InviteRepository, ParentRepository
+from .repository import InviteRepository, LinkRequestRepository, ParentRepository
 from .service import InviteService, ParentService
 
 
@@ -23,13 +24,34 @@ def get_parent_repo(db: Session = Depends(get_db)) -> ParentRepository:
     return ParentRepository(db)
 
 
+def get_link_service(
+    db: Session = Depends(get_db),
+    parents: ParentRepository = Depends(get_parent_repo),
+    students: StudentRepository = Depends(get_student_repo),
+    student_service: StudentService = Depends(get_student_service),
+    users: UserRepository = Depends(get_user_repo),
+    settings: Settings = Depends(get_settings),
+) -> LinkService:
+    return LinkService(
+        db,
+        parents,
+        LinkRequestRepository(db),
+        InviteRepository(db),
+        students,
+        student_service,
+        users,
+        settings,
+    )
+
+
 def get_parent_service(
     db: Session = Depends(get_db),
     parents: ParentRepository = Depends(get_parent_repo),
     students: StudentService = Depends(get_student_service),
     auth: AuthService = Depends(get_auth_service),
+    links: LinkService = Depends(get_link_service),
 ) -> ParentService:
-    return ParentService(db, parents, students, auth)
+    return ParentService(db, parents, students, auth, links)
 
 
 def get_current_parent(
@@ -48,9 +70,10 @@ def get_invite_service(
     parents: ParentRepository = Depends(get_parent_repo),
     students: StudentRepository = Depends(get_student_repo),
     student_service: StudentService = Depends(get_student_service),
+    links: LinkService = Depends(get_link_service),
     users: UserRepository = Depends(get_user_repo),
     settings: Settings = Depends(get_settings),
 ) -> InviteService:
     return InviteService(
-        db, InviteRepository(db), parents, students, student_service, users, settings
+        db, InviteRepository(db), parents, students, student_service, links, users, settings
     )
