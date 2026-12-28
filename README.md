@@ -23,7 +23,8 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   usage/                    tokens per model call and AI cost reports (/admin/usage/costs)
 web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
-docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db)
+docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db); whole app with --profile app
+Dockerfile                  one image: the API plus the built PWA
 tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
 evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
@@ -115,6 +116,25 @@ uv run pytest                           # session tests use the tutor_core_test 
 `DATABASE_URL` defaults to the local Docker database; set it (in `.env` or the environment) for
 any other Postgres. After changing a model: `uv run alembic revision --autogenerate -m "..."`, read the
 generated file, then `uv run alembic upgrade head`.
+
+### Whole app in Docker
+
+For a final check of what gets deployed. For daily coding, run only Postgres in Docker as above:
+code changes then need no rebuild, and your computer has less to run.
+
+```bash
+docker compose --profile app up --build   # migrates, then http://localhost:8002/app/ (Ctrl+C stops it)
+docker compose --profile app stop         # stop everything, Postgres included; data is kept
+docker image prune                        # now and then: remove old images left by rebuilds
+```
+
+It uses the same dev database and `.env` as the API run directly, except that `DATABASE_URL`, `APP_ENV`
+and `COOKIE_SECURE` are set in `docker-compose.yml`. Without a `.env` it uses the mock tutor.
+`.dockerignore` lists what may go *into* the image, so a new top-level folder that the app needs at
+run time must be added there and in the `Dockerfile`.
+
+To deploy, run `alembic upgrade head` with the image first, then its default command (port 8000), with
+the settings under "Pilot lockdown" as environment variables. Never copy `.env` into the image.
 
 `POST /tutor/turn` (admins only, for debugging; students use `/sessions`) runs one step of the hint ladder:
 
