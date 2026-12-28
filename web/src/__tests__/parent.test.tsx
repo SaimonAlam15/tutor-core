@@ -14,7 +14,9 @@ const child = {
   board: "cambridge",
   language: "English",
   interests: "",
-  has_consent: true,
+  date_of_birth: "2013-01-01",
+  permission: "given",
+  parent_refused: false,
   deletion_due: null,
 };
 const summary = {
@@ -157,6 +159,7 @@ describe("parent app", () => {
     await user.click(await screen.findByRole("link", { name: "Add a child account" }));
     await user.type(await screen.findByLabelText("Child's name"), "Rafi");
     await user.type(screen.getByLabelText("Username"), "rafi");
+    await user.type(screen.getByLabelText("Date of birth"), "2013-05-01");
     await user.type(screen.getByLabelText(/^Password/), "longenough");
     await user.click(screen.getByRole("button", { name: "Create account" }));
     expect(calls.some((c) => c.init?.body)).toBe(false); // not before agreeing to the notice
@@ -167,6 +170,7 @@ describe("parent app", () => {
     expect(bodyOf("/parents/me/children")).toMatchObject({
       display_name: "Rafi",
       username: "rafi",
+      date_of_birth: "2013-05-01",
       consent: true,
     });
     expect(screen.getByText("No questions in this period.")).toBeInTheDocument();
@@ -272,6 +276,7 @@ describe("invite links", () => {
     inviter_name: "Rafi",
     inviter_role: "student",
     invitee_role: "parent",
+    needs_consent: true,
     expires_at: T0,
   };
 

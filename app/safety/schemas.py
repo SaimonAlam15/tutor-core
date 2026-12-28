@@ -21,6 +21,14 @@ class FlagParent(BaseModel):
     email: str | None
 
 
+class FlagConsenter(BaseModel):
+    """A parent who agreed through the student's link and isn't linked. They left the phone number
+    or email for this."""
+
+    name: str
+    contact: str
+
+
 class FlagSummary(BaseModel):
     id: int
     created_at: datetime
@@ -45,6 +53,7 @@ class FlagDetail(FlagSummary):
     review_note: str | None
     reviewed_by: str | None  # the admin's email
     parents: list[FlagParent]  # linked parents, for contact_parent
+    permission_from: FlagConsenter | None  # the other person to contact
     flagged_position: int  # which entry of `turns` was flagged
     turns: list[TurnView]  # the whole session, unfiltered
 

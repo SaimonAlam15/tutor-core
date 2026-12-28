@@ -12,7 +12,15 @@ from ..sessions.models import SafetyFlag
 from ..sessions.schemas import TurnView
 from ..students.models import Student
 from .repository import SafetyFlagRepository
-from .schemas import FlagDetail, FlagPage, FlagParent, FlagStudent, FlagSummary, ReviewRequest
+from .schemas import (
+    FlagConsenter,
+    FlagDetail,
+    FlagPage,
+    FlagParent,
+    FlagStudent,
+    FlagSummary,
+    ReviewRequest,
+)
 
 
 class FlagNotFound(Exception):
@@ -61,12 +69,18 @@ class SafetyReviewService:
     def _detail(self, flag: SafetyFlag) -> FlagDetail:
         student = self.flags.students([flag.student_id]).get(flag.student_id)
         parents = self.flags.parents_of(flag.student_id) if flag.student_id else []
+        consenter = self.flags.consenter(flag.student_id) if flag.student_id else None
         reviewer = self.flags.user(flag.reviewed_by_user_id)
         return FlagDetail(
             **self._summary(flag, student).model_dump(),
             review_note=flag.review_note,
             reviewed_by=reviewer.email if reviewer else None,
             parents=[FlagParent(display_name=p.display_name, email=u.email) for p, u in parents],
+            permission_from=FlagConsenter(
+                name=consenter.given_by_name, contact=consenter.given_by_contact
+            )
+            if consenter
+            else None,
             flagged_position=flag.turn.position,
             turns=[TurnView.model_validate(t) for t in flag.session.turns],
         )

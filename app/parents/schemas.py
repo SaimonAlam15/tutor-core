@@ -67,6 +67,8 @@ class InvitePreview(BaseModel):
     inviter_role: Role
     invitee_role: Role
     expires_at: datetime
+    # the invite is from a student who still needs a parent's permission, so ask for it too
+    needs_consent: bool
 
 
 class AcceptInvite(BaseModel):

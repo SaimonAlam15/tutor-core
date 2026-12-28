@@ -19,6 +19,7 @@ def sign_in_new_student(client: TestClient, **profile) -> dict:
     body = {
         "display_name": "Test student",
         "grade": 6,
+        "date_of_birth": "2013-01-01",
         "board": "cambridge",
         "username": f"s_{uuid.uuid4().hex[:12]}",
         "password": "correct-horse-battery",

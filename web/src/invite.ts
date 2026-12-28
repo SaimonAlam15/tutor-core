@@ -17,3 +17,13 @@ export function forgetInvite(): void {
 export function inviteLink(token: string): string {
   return `${window.location.origin}/app/invite/${token}`;
 }
+
+/** Where a parent without an account agrees or disagrees to the tutor. */
+export function permissionLink(token: string): string {
+  return `${window.location.origin}/app/permission/${token}`;
+}
+
+/** Where that parent can take their permission back later. */
+export function managePermissionLink(token: string): string {
+  return `${window.location.origin}/app/permission/manage/${token}`;
+}

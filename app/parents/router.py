@@ -28,6 +28,7 @@ from .schemas import (
 )
 from .service import (
     AlreadyLinked,
+    ChildIsAdult,
     ChildNotFound,
     InviteGone,
     InviteNotFound,
@@ -50,6 +51,8 @@ def _not_yours() -> Iterator[None]:
         yield
     except ChildNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found") from None
+    except ChildIsAdult as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
 
 
 @router.post(

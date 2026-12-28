@@ -13,7 +13,9 @@ const child = {
   board: "cambridge",
   language: "English",
   interests: "",
-  has_consent: true,
+  date_of_birth: "2013-01-01",
+  permission: "given",
+  parent_refused: false,
   deletion_due: null as string | null,
 };
 const URL_ = "/parents/me/children/c1";
@@ -69,16 +71,122 @@ describe("privacy notice", () => {
   });
 });
 
-describe("a student without a parent's agreement", () => {
-  it("gets a link to send a parent instead of the question box", async () => {
-    open("/", "student", (url) => {
-      if (url === "/students/me") return [200, { ...child, has_consent: false }];
+describe("a student who may not use the tutor yet", () => {
+  const home = (permission: string, extra: object = {}) =>
+    open("/", "student", (url, method, body) => {
+      if (url === "/students/me") return [200, { ...child, permission, ...extra }];
+      if (url === "/students/me/birth-date" || url === "/students/me/consent") {
+        sent = { method, body };
+        return [200, { ...child, permission: url.endsWith("consent") ? "given" : "needs_parent" }];
+      }
+      if (url === "/students/me/consent-link")
+        return [201, { token: "tok", expires_at: "2027-01-04T09:00:00Z" }];
       if (url === "/sessions") return [200, []];
       return [404, {}];
     });
-    expect(await screen.findByText("Ask a parent to approve your account")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Create invite link" })).toBeInTheDocument();
+  let sent: unknown;
+
+  it("gets a link for a parent that says they won't see any work", async () => {
+    const user = home("needs_parent");
+    expect(await screen.findByText(/doesn't let them see your questions/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ask the tutor" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Create permission link" }));
+    expect(await screen.findByLabelText("Permission link")).toHaveValue(
+      `${window.location.origin}/app/permission/tok`,
+    );
+  });
+
+  it("is told when a parent said no", async () => {
+    home("needs_parent", { parent_refused: true });
+    expect(await screen.findByText(/said no to the tutor/)).toBeInTheDocument();
+  });
+
+  it("is asked for a missing date of birth first", async () => {
+    const user = home("needs_birth_date", { date_of_birth: null });
+    await user.type(await screen.findByLabelText("Date of birth"), "2012-05-01");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Ask a parent for permission")).toBeInTheDocument();
+    expect(sent).toEqual({ method: "PUT", body: { date_of_birth: "2012-05-01" } });
+  });
+
+  it("can tick that a parent agreed, where the server allows it", async () => {
+    const user = home("needs_tick");
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("button", { name: "Ask the tutor" })).toBeInTheDocument();
+  });
+});
+
+describe("a parent without an account", () => {
+  const LINK = "/consents/links/tok";
+  const preview = { student_name: "Rafi", age: 15, expires_at: "2027-01-04T09:00:00Z" };
+  let sent: unknown;
+  const openLink = () =>
+    open("/permission/tok", null, (url, method, body) => {
+      if (url !== LINK) return [404, {}];
+      if (method === "GET") return [200, preview];
+      sent = body;
+      const agree = (body as { agree: boolean }).agree;
+      return [200, { student_name: "Rafi", manage_token: agree ? "mine" : null }];
+    });
+
+  it("agrees, corrects the age and gets a private link", async () => {
+    const user = openLink();
+    expect(await screen.findByText(/Agreeing doesn't show you Rafi's questions/)).toBeInTheDocument();
+    expect(screen.getByText("15 years old")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "That's wrong" }));
+    await user.type(screen.getByLabelText("Rafi's date of birth"), "2014-05-01");
+    await user.type(screen.getByLabelText("Your name"), "Nadia");
+    await user.type(screen.getByLabelText("Your phone number or email"), "nadia@example.com");
+    const agree = screen.getByRole("button", { name: "I agree" });
+    expect(agree).toBeDisabled();
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(agree);
+    expect(await screen.findByLabelText("Your private link")).toHaveValue(
+      `${window.location.origin}/app/permission/manage/mine`,
+    );
+    expect(sent).toEqual({
+      agree: true,
+      name: "Nadia",
+      contact: "nadia@example.com",
+      date_of_birth: "2014-05-01",
+    });
+  });
+
+  it("can disagree without giving any details", async () => {
+    const user = openLink();
+    await user.click(await screen.findByRole("button", { name: "I don't agree" }));
+    await user.click(screen.getByRole("button", { name: "Yes, I don't agree" }));
+    expect(await screen.findByText(/Rafi can't use the tutor/)).toBeInTheDocument();
+    expect(sent).toEqual({ agree: false });
+  });
+
+  it("sees that a used link no longer works", async () => {
+    open("/permission/tok", null, () => [410, { detail: "gone" }]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("already used");
+  });
+
+  it("can take the permission back, and delete the account and undo that", async () => {
+    let now = {
+      student_name: "Rafi",
+      given_at: "2026-12-28T09:00:00Z",
+      active: true,
+      deletion_due: null as string | null,
+    };
+    const user = open("/permission/manage/mine", null, (url, method) => {
+      if (url === "/consents/given/mine" && method === "DELETE") now = { ...now, active: false };
+      else if (url.endsWith("/deletion"))
+        now = { ...now, deletion_due: method === "POST" ? "2027-01-04T09:00:00Z" : null };
+      else if (url !== "/consents/given/mine") return [404, {}];
+      return [200, now];
+    });
+    await user.click(await screen.findByRole("button", { name: "Take back my permission" }));
+    await user.click(screen.getByRole("button", { name: "Yes, take it back" }));
+    expect(await screen.findByText(/You took back your permission/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete Rafi's account" }));
+    await user.click(screen.getByRole("button", { name: "Yes, delete the account" }));
+    await user.click(await screen.findByRole("button", { name: "Keep the account" }));
+    expect(await screen.findByRole("button", { name: "Delete Rafi's account" })).toBeInTheDocument();
   });
 });
 
@@ -87,7 +195,7 @@ describe("a child's account page", () => {
     let consent = false;
     const user = open("/", "parent", (url, method) => {
       if (url === `${URL_}/consent` && method === "PUT") consent = true;
-      const now = { ...child, has_consent: consent };
+      const now = { ...child, permission: consent ? "given" : "needs_parent" };
       if (url === "/parents/me/children") return [200, [now]];
       if (url === URL_ || url === `${URL_}/consent`) return [200, now];
       return [404, {}];

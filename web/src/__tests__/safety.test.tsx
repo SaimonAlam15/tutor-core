@@ -25,6 +25,7 @@ const detail: FlagDetail = {
   review_note: null,
   reviewed_by: null,
   parents: [{ display_name: "Mum", email: "mum@example.com" }],
+  permission_from: null,
   flagged_position: 1,
   turns: [
     { position: 0, action: "start", student_input: null, step: "nudge", created_at: summary.created_at,

@@ -180,7 +180,7 @@ label.photo-button.disabled { opacity: 0.5; cursor: default; }
 .photo-read .math-text { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
 .mode-pick { margin: 4px 0 8px; }
 .mode-pick button { min-height: 40px; }
-.notice button.link { display: inline; width: auto; margin: 0; padding: 0; min-height: 0; color: var(--blue); text-decoration: underline; }
+.notice button.link, .invite form button.link { display: inline; width: auto; margin: 0; padding: 0; min-height: 0; color: var(--blue); text-decoration: underline; }
 .live-reply { margin: 12px 0; list-style: none; }
 
 /* --- consent, privacy notice, deleting an account --- */
