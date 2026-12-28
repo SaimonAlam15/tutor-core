@@ -25,6 +25,7 @@ web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
 docker-compose.yml          local Postgres 17 on port 5434 (dev db + test db), and the whole app
 Dockerfile                  one image: the API plus the built PWA
+Makefile                    shortcuts for the Docker commands (`make` lists them)
 tests/                      pytest, mirrors the layout: tests/tutoring/, tests/sessions/, ...
 evals/
   maths_g6_10_v0.jsonl      42 original Maths questions, grades 6–10, answers verified by SymPy
@@ -119,23 +120,19 @@ generated file, then `uv run alembic upgrade head`.
 
 ### Whole app in Docker
 
+`make` lists shortcuts for everything below: `make up`, `make stop`, `make logs` and more.
+
 ```bash
-docker compose up -d            # build, start Postgres, migrate, start the app: http://localhost:8002/app/
-docker compose logs -f app      # the app's output
+docker compose up -d            # build, migrate and start everything: http://localhost:8003/app/
+docker compose logs -f app web  # their output
 docker compose stop             # stop everything; data is kept
 docker image prune              # now and then: remove old images left by rebuilds
 ```
 
-To have code changes picked up as you save, leave this running in a terminal (Ctrl+C stops watching, the
-app keeps running):
-
-```bash
-docker compose watch
-```
-
-Python, prompt and migration changes are copied in and the API restarts (new migrations run too); web app
-and package changes rebuild the image. Reload the page to see them. Without watch, run
-`docker compose up -d` again after a change.
+Your code is mounted into the containers and both servers run in reload mode, so changes show up when you
+save. Run `docker compose up -d` again after changing packages, `.env`, or files directly in `web/` (such
+as `index.html`). New migrations run when the app starts, or with `make migrate` once you've read them.
+The API itself is on port 8002 (http://localhost:8002/docs).
 
 Lightest option: run only Postgres in Docker (as above) and the API and web app directly.
 
@@ -144,7 +141,8 @@ and `COOKIE_SECURE` are set in `docker-compose.yml`. Without a `.env` it uses th
 `.dockerignore` lists what may go *into* the image, so a new top-level folder that the app needs at
 run time must be added there and in the `Dockerfile`.
 
-To deploy, run `alembic upgrade head` with the image first, then its default command (port 8000), with
+To deploy, build the full image (`docker build .`), which serves the built web app at `/app/` too. Run
+`alembic upgrade head` with it first, then its default command (port 8000), with
 the settings under "Pilot lockdown" as environment variables. Never copy `.env` into the image.
 
 `POST /tutor/turn` (admins only, for debugging; students use `/sessions`) runs one step of the hint ladder:
