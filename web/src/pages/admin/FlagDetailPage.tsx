@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
-import { formatTime, outcomeLabel } from "../../format";
+import { formatDate, formatTime, outcomeLabel } from "../../format";
 import { type FlagDetail, OUTCOMES, type ReviewOutcome } from "../../types";
 
 export function FlagDetailPage() {
@@ -24,6 +24,13 @@ export function FlagDetailPage() {
         ← Back to the queue
       </Link>
       <h1>Flag #{flag.id}</h1>
+      {flag.erased_on && (
+        <p className="notice">
+          <strong>This account is being deleted.</strong> This flag and the whole session are erased
+          for good after {formatDate(flag.erased_on)}, reviewed or not. If something here is a real
+          concern, act on it before then.
+        </p>
+      )}
 
       <div className="panels">
         <div className="panel">

@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from ..accounts.deps import confirm_password
 from ..accounts.http import token_response
 from ..accounts.pilot import signup_code_ok
-from ..accounts.schemas import TokenResponse
+from ..accounts.schemas import DeletionScheduled, TokenResponse
 from ..accounts.service import LoginTaken
 from ..core.config import Settings, get_settings
 from .deps import get_current_student, get_student_service
@@ -52,3 +53,17 @@ def update_me(
     students: StudentService = Depends(get_student_service),
 ) -> Student:
     return students.update(student, changes)
+
+
+@router.post(
+    "/me/deletion",
+    response_model=DeletionScheduled,
+    dependencies=[Depends(confirm_password)],
+    responses={403: {"description": "Wrong password"}},
+)
+def delete_me(
+    student: Student = Depends(get_current_student),
+    students: StudentService = Depends(get_student_service),
+) -> DeletionScheduled:
+    """Closes the account now and deletes all its data after a short waiting period."""
+    return DeletionScheduled(deletion_due=students.request_deletion(student))

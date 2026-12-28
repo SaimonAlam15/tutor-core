@@ -9,22 +9,12 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..parents.models import ParentStudent
 from ..sessions.models import QuestionSession, SessionTurn
-from ..students.models import Student
 
 
 class ReportRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
-
-    def linked_child(self, parent_id: uuid.UUID, student_id: uuid.UUID) -> Student | None:
-        """The student, only if linked to this parent."""
-        return self.db.scalar(
-            select(Student)
-            .join(ParentStudent, ParentStudent.student_id == Student.id)
-            .where(ParentStudent.parent_id == parent_id, Student.id == student_id)
-        )
 
     def sessions_since(self, student_id: uuid.UUID, since: datetime) -> Sequence[QuestionSession]:
         return self.db.scalars(

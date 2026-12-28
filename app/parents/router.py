@@ -1,21 +1,24 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+import uuid
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
-from ..accounts.deps import get_current_user
+from ..accounts.deps import confirm_password, get_current_user
 from ..accounts.http import token_response
 from ..accounts.models import User
 from ..accounts.pilot import signup_code_ok
-from ..accounts.schemas import TokenResponse
+from ..accounts.schemas import DeletionScheduled, TokenResponse
 from ..accounts.service import LoginTaken
 from ..core.config import Settings, get_settings
-from ..students.models import Student
-from ..students.schemas import StudentAccountCreate, StudentProfile
 from .deps import get_current_parent, get_invite_service, get_parent_service
 from .models import Parent
 from .schemas import (
+    AcceptInvite,
+    ChildCreate,
+    ChildProfile,
     InviteAccepted,
     InviteCreated,
     InvitePreview,
@@ -25,6 +28,7 @@ from .schemas import (
 )
 from .service import (
     AlreadyLinked,
+    ChildNotFound,
     InviteGone,
     InviteNotFound,
     InviteService,
@@ -36,6 +40,16 @@ router = APIRouter(prefix="/parents", tags=["parents"])
 
 _TAKEN = {409: {"description": "Email or username already registered"}}
 _GATED = {**_TAKEN, 403: {"description": "Wrong or missing pilot code"}}
+_NOT_YOURS = {404: {"description": "Not your child"}}
+_WRONG_PASSWORD = {403: {"description": "Wrong password"}}
+
+
+@contextmanager
+def _not_yours() -> Iterator[None]:
+    try:
+        yield
+    except ChildNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found") from None
 
 
 @router.post(
@@ -75,16 +89,31 @@ def update_me(
 
 
 @router.post(
+    "/me/deletion",
+    response_model=DeletionScheduled,
+    dependencies=[Depends(confirm_password)],
+    responses=_WRONG_PASSWORD,
+)
+def delete_me(
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> DeletionScheduled:
+    """Closes the parent's account now and deletes it after a short waiting period. Children's
+    accounts stay, but can't be used if this parent was the one who gave consent."""
+    return DeletionScheduled(deletion_due=parents.request_deletion(parent))
+
+
+@router.post(
     "/me/children",
-    response_model=StudentProfile,
+    response_model=ChildProfile,
     status_code=status.HTTP_201_CREATED,
     responses=_TAKEN,
 )
 def create_child(
-    body: StudentAccountCreate,
+    body: ChildCreate,
     parent: Parent = Depends(get_current_parent),
     parents: ParentService = Depends(get_parent_service),
-) -> Student:
+) -> ChildProfile:
     """Creates the child's account, already linked. The parent stays signed in as themselves."""
     try:
         return parents.create_child(parent, body)
@@ -92,12 +121,76 @@ def create_child(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
-@router.get("/me/children", response_model=list[StudentProfile])
+@router.get("/me/children", response_model=list[ChildProfile])
 def children(
     parent: Parent = Depends(get_current_parent),
     parents: ParentService = Depends(get_parent_service),
-) -> Sequence[Student]:
+) -> Sequence[ChildProfile]:
     return parents.children(parent)
+
+
+@router.get("/me/children/{student_id}", response_model=ChildProfile, responses=_NOT_YOURS)
+def child(
+    student_id: uuid.UUID,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildProfile:
+    with _not_yours():
+        return parents.child(parent, student_id)
+
+
+@router.put("/me/children/{student_id}/consent", response_model=ChildProfile, responses=_NOT_YOURS)
+def give_consent(
+    student_id: uuid.UUID,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildProfile:
+    """The parent agrees to the current privacy notice for this child, so they can use the tutor."""
+    with _not_yours():
+        return parents.give_consent(parent, student_id)
+
+
+@router.delete(
+    "/me/children/{student_id}/consent", response_model=ChildProfile, responses=_NOT_YOURS
+)
+def withdraw_consent(
+    student_id: uuid.UUID,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildProfile:
+    """The child can't use the tutor until a parent agrees again. Nothing is deleted."""
+    with _not_yours():
+        return parents.withdraw_consent(parent, student_id)
+
+
+@router.post(
+    "/me/children/{student_id}/deletion",
+    response_model=ChildProfile,
+    dependencies=[Depends(confirm_password)],
+    responses={**_NOT_YOURS, **_WRONG_PASSWORD},
+)
+def delete_child(
+    student_id: uuid.UUID,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildProfile:
+    """Closes the child's account now and deletes all its data after a short waiting period.
+    `password` is the parent's own."""
+    with _not_yours():
+        return parents.request_child_deletion(parent, student_id)
+
+
+@router.delete(
+    "/me/children/{student_id}/deletion", response_model=ChildProfile, responses=_NOT_YOURS
+)
+def keep_child(
+    student_id: uuid.UUID,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildProfile:
+    """Cancels the deletion while the account is still in its waiting period."""
+    with _not_yours():
+        return parents.cancel_child_deletion(parent, student_id)
 
 
 # Invite links live here because only parents/ may import both students and accounts.
@@ -145,11 +238,12 @@ def preview_invite(
 )
 def accept_invite(
     token: str,
+    body: AcceptInvite | None = None,
     user: User = Depends(get_current_user),
     invites: InviteService = Depends(get_invite_service),
 ) -> InviteAccepted:
     try:
-        return invites.accept(user, token)
+        return invites.accept(user, token, consent=bool(body and body.consent))
     except InviteNotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InviteGone as exc:

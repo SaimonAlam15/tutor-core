@@ -5,8 +5,9 @@ from __future__ import annotations
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from ..accounts.deps import get_auth_service, require_role
+from ..accounts.deps import get_auth_service, get_user_repo, require_role
 from ..accounts.models import Role, User
+from ..accounts.repository import UserRepository
 from ..accounts.service import AuthService
 from ..core.config import Settings, get_settings
 from ..core.db import get_db
@@ -46,6 +47,10 @@ def get_invite_service(
     db: Session = Depends(get_db),
     parents: ParentRepository = Depends(get_parent_repo),
     students: StudentRepository = Depends(get_student_repo),
+    student_service: StudentService = Depends(get_student_service),
+    users: UserRepository = Depends(get_user_repo),
     settings: Settings = Depends(get_settings),
 ) -> InviteService:
-    return InviteService(db, InviteRepository(db), parents, students, settings)
+    return InviteService(
+        db, InviteRepository(db), parents, students, student_service, users, settings
+    )

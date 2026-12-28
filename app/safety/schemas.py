@@ -32,6 +32,8 @@ class FlagSummary(BaseModel):
     tutor_message: str  # what the tutor replied
     reviewed_at: datetime | None
     outcome: ReviewOutcome | None
+    # the account is being deleted: this flag and the session are erased then, reviewed or not
+    erased_on: datetime | None
 
 
 class FlagPage(BaseModel):

@@ -45,6 +45,7 @@ class StudentProfile(BaseModel):
     board: StudentBoard
     language: Language
     interests: str
+    has_consent: bool  # a parent agreed; without it the tutor can't be used
 
 
 class StudentUpdate(BaseModel):

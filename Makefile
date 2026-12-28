@@ -1,6 +1,6 @@
 # Shortcuts for running the app in Docker. Type `make` to list them.
 .DEFAULT_GOAL := help
-.PHONY: help up stop restart logs ps db migrate psql admin costs test lint disk clean
+.PHONY: help up stop restart logs ps db migrate psql admin costs purge test lint disk clean
 
 help: ## List these commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -23,7 +23,7 @@ logs: ## Follow the API and web app's output (Ctrl+C to leave)
 ps: ## Show what is running
 	docker compose ps
 
-# --- database and admin (the app must be running for admin and costs)
+# --- database and admin (the app must be running for admin, costs and purge)
 
 db: ## Start only Postgres, to run the API and web app directly
 	docker compose up -d --wait postgres
@@ -40,6 +40,9 @@ admin: ## Create an admin: make admin email=you@example.com
 
 costs: ## AI cost report for the last 30 days
 	docker compose exec app python -m app.usage.report
+
+purge: ## Delete accounts whose waiting period after "delete my account" is over
+	docker compose exec app python -m app.privacy.purge
 
 # --- checks (run directly, not in Docker)
 

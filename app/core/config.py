@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tutor_core.pricing import DEFAULT_PRICES, ModelPrice
@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     login_max_failures: int = 10
     login_window_minutes: int = 15
 
+    # privacy: who runs the app and how to reach them, shown in the privacy notice
+    # (e.g. "Tutor team, privacy@example.com")
+    privacy_contact: str | None = None
+    # days between asking to delete an account and app.privacy.purge erasing its data. The
+    # privacy notice says 7: change both together
+    deletion_grace_days: int = Field(default=7, ge=0, le=7)
+
     # US$ per 1M tokens, added to (or replacing) tutor_core.pricing.DEFAULT_PRICES. In .env:
     # MODEL_PRICES='{"gpt-6.1-terra": {"input": 1.0, "cached_input": 0.05, "output": 5.0}}'
     model_prices: dict[str, ModelPrice] = {}
@@ -78,6 +85,8 @@ class Settings(BaseSettings):
                 raise ValueError("production needs COOKIE_SECURE=true (HTTPS)")
             if self.tutor_provider == "mock":
                 raise ValueError("production needs TUTOR_PROVIDER=openai or anthropic")
+            if not (self.privacy_contact or "").strip():
+                raise ValueError("production needs PRIVACY_CONTACT, for the privacy notice")
         return self
 
     def api_key(self) -> str | None:

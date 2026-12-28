@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import Settings
 from ..parents.models import Parent, ReportFrequency
+from ..parents.repository import ParentRepository
 from ..sessions import service as sessions
 from ..sessions.ladder import LadderRules
 from ..sessions.models import SessionMode
@@ -34,15 +35,22 @@ class ChildNotFound(Exception):
 
 class ReportService:
     def __init__(
-        self, db: Session, reports: ReportRepository, rules: LadderRules, settings: Settings
+        self,
+        db: Session,
+        reports: ReportRepository,
+        parents: ParentRepository,
+        rules: LadderRules,
+        settings: Settings,
     ) -> None:
         self.db = db
+        self.parents = parents
         self.reports = reports
         self.rules = rules
         self.settings = settings
 
     def child(self, parent: Parent, student_id: uuid.UUID) -> Student:
-        student = self.reports.linked_child(parent.id, student_id)
+        grace = timedelta(days=self.settings.deletion_grace_days)
+        student = self.parents.child(parent.id, student_id, gone_before=datetime.now(UTC) - grace)
         if student is None:
             raise ChildNotFound(student_id)
         return student

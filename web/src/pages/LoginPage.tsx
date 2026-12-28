@@ -65,6 +65,8 @@ export function LoginPage() {
         Student? <Link to="/signup">Create a student account</Link>
         <br />
         Parent? <Link to="/signup/parent">Create a parent account</Link>
+        <br />
+        <Link to="/privacy">Privacy notice</Link>
       </p>
     </main>
   );

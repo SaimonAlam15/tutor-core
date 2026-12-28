@@ -158,6 +158,7 @@ def test_session_of_another_child_is_not_found(family):
             "board": "edexcel",
             "username": "mim_9",
             "password": "correct-horse-battery",
+            "consent": True,
         },
         headers=parent,
     )

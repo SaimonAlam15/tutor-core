@@ -65,6 +65,13 @@ export function ParentSignupPage() {
           />
         </label>
         {pilot.required && <PilotCodeField code={pilot.code} setCode={pilot.setCode} />}
+        <p className="small muted">
+          Our{" "}
+          <Link to="/privacy" target="_blank">
+            privacy notice
+          </Link>{" "}
+          says what we collect and who sees it.
+        </p>
         {error && (
           <p className="error" role="alert">
             {error}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, logout } from "../api";
 import { useAuth } from "../auth";
+import { ConsentCheck } from "../components/ConsentCheck";
 import { forgetInvite, rememberInvite } from "../invite";
 import type { InviteAccepted, InvitePreview } from "../types";
 
@@ -21,6 +22,7 @@ export function InvitePage() {
   const [error, setError] = useState<string | null>(null);
   const [linked, setLinked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false); // parents only: consent for the child
 
   useEffect(() => {
     api<InvitePreview>(`/invites/${encodeURIComponent(token)}`)
@@ -40,6 +42,7 @@ export function InvitePage() {
     try {
       const res = await api<InviteAccepted>(`/invites/${encodeURIComponent(token)}/accept`, {
         method: "POST",
+        ...(role === "parent" ? { body: JSON.stringify({ consent: agreed }) } : {}),
       });
       forgetInvite();
       setLinked(res.linked_with);
@@ -126,8 +129,11 @@ export function InvitePage() {
             {error}
           </p>
         )}
+        {role === "parent" && (
+          <ConsentCheck name={preview.inviter_name} checked={agreed} onChange={setAgreed} />
+        )}
         <div className="stack">
-          <button onClick={accept} disabled={busy}>
+          <button onClick={accept} disabled={busy || (role === "parent" && !agreed)}>
             {busy ? "Linking…" : "Accept"}
           </button>
           <button className="secondary" onClick={notNow}>

@@ -20,6 +20,7 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   sessions/                 question sessions: models.py (tables), ladder.py (attempt/hint
                             rules), service.py, router.py (/sessions)
   safety/                   admin review of safety flags (/admin/safety-flags)
+  privacy/                  purge.py: deletes accounts whose waiting period is over
   usage/                    tokens per model call and AI cost reports (/admin/usage/costs)
 web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
@@ -225,7 +226,7 @@ uv run python -m app.accounts.create_admin admin@example.com   # asks for the pa
 ```
 
 ```
-GET  /admin/safety-flags                  unreviewed queue, oldest first, with total for a badge
+GET  /admin/safety-flags                  unreviewed queue: accounts being deleted first, then oldest; total for a badge
 GET  /admin/safety-flags?reviewed=true    past reviews, newest first (limit/offset to page)
 GET  /admin/safety-flags/{id}             the flag + the whole session + the linked parents
 POST /admin/safety-flags/{id}/review      {"outcome": "contact_parent", "note": "..."} (once; 409 after)
@@ -274,6 +275,7 @@ DAILY_QUESTION_LIMIT=20       # new questions per student per day (REPORT_TIMEZO
 MAX_TURNS_PER_SESSION=30      # tutor turns in one question; 0 = none
 LOGIN_MAX_FAILURES=10         # failed sign-ins per IP + login ...
 LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429 + Retry-After
+PRIVACY_CONTACT="Tutor team, privacy@example.com"   # shown in the privacy notice; production needs it
 ```
 
 - `GET /auth/signup-options` tells the sign-up screens whether to show the pilot code box.
@@ -282,6 +284,29 @@ LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429
 - `POST /tutor/turn` is for admins only: it has no usage records or limits.
 - The failed sign-in counts live in the API process's memory, which is fine for one process.
   Behind a proxy, start uvicorn with `--proxy-headers` so the limit sees the real client address.
+
+### Parent consent, privacy and deleting accounts
+
+- **Consent:** a student can't start or continue a tutor session, or send a photo, until a linked parent
+  agrees to the privacy notice (403 before that). Parents agree when they create a child's account, when
+  they accept the child's invite, or on the child's "Account and privacy" page, where they can also
+  withdraw. Every consent is kept in `parent_consents` with the notice version, who gave it and when.
+- **Privacy notice:** `web/src/pages/PrivacyPage.tsx`, at `/app/privacy`. When its meaning changes, change
+  `PRIVACY_NOTICE_VERSION` in both `web/src/privacy.ts` and `app/students/service.py`. Consents already
+  given stay active; asking parents again after a change isn't built.
+- **Deleting an account:** students and parents delete their own, and a linked parent can delete a child's.
+  The account closes at once, and a linked parent can undo a child's deletion for `DELETION_GRACE_DAYS`
+  (7). After that this command erases the data for good. **Nothing runs it by itself, so schedule it daily
+  wherever the app is hosted:**
+
+```
+uv run python -m app.privacy.purge             # --dry-run only counts them; `make purge` in Docker
+```
+
+  Safety flags are erased too, even if nobody reviewed them. Until then they're first in the review queue
+  with their erase date, so **check the queue every day**. Parents never see that a flag exists.
+- **End of the pilot:** the notice promises to erase everyone's data 30 days after the pilot ends, except
+  for families who choose to continue. Nothing in the app does this yet.
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),

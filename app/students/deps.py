@@ -35,3 +35,15 @@ def get_current_student(
     if student is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "student profile not found")
     return student
+
+
+def get_consented_student(student: Student = Depends(get_current_student)) -> Student:
+    """For anything that sends the student's words to the tutor: 403 until a parent agrees.
+    Every student needs it: the app is for grades 6 to 10, so it doesn't ask for an age."""
+    if not student.has_consent:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "A parent or guardian needs to approve your account before you can use the tutor. "
+            "Send them an invite link from your home page.",
+        )
+    return student

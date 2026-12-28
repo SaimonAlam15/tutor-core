@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from ..accounts.models import User
 from ..students.models import Student
 from .models import LinkInvite, Parent, ParentStudent
 
@@ -32,13 +34,38 @@ class ParentRepository:
         self.db.add(ParentStudent(parent_id=parent_id, student_id=student_id))
         self.db.flush()
 
-    def children(self, parent_id: uuid.UUID) -> Sequence[Student]:
+    def children(self, parent_id: uuid.UUID, *, gone_before: datetime) -> Sequence[Student]:
+        return self.db.scalars(_children(parent_id, gone_before).order_by(Student.created_at)).all()
+
+    def child(
+        self, parent_id: uuid.UUID, student_id: uuid.UUID, *, gone_before: datetime
+    ) -> Student | None:
+        """The student, only if linked to this parent."""
+        return self.db.scalar(_children(parent_id, gone_before).where(Student.id == student_id))
+
+    def active_parents(self, student_id: uuid.UUID) -> Sequence[Parent]:
+        """Linked parents whose accounts aren't being deleted, first linked first."""
         return self.db.scalars(
-            select(Student)
-            .join(ParentStudent, ParentStudent.student_id == Student.id)
-            .where(ParentStudent.parent_id == parent_id)
-            .order_by(Student.created_at)
+            select(Parent)
+            .join(ParentStudent, ParentStudent.parent_id == Parent.id)
+            .join(User, User.id == Parent.user_id)
+            .where(ParentStudent.student_id == student_id, User.deletion_requested_at.is_(None))
+            .order_by(ParentStudent.created_at, Parent.id)
         ).all()
+
+
+def _children(parent_id: uuid.UUID, gone_before: datetime):
+    """A parent's linked children, leaving out accounts that someone asked to delete before
+    gone_before: their waiting period is over, and the next purge erases them."""
+    return (
+        select(Student)
+        .join(ParentStudent, ParentStudent.student_id == Student.id)
+        .join(User, User.id == Student.user_id)
+        .where(
+            ParentStudent.parent_id == parent_id,
+            or_(User.deletion_requested_at.is_(None), User.deletion_requested_at > gone_before),
+        )
+    )
 
 
 class InviteRepository:

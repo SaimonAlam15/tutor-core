@@ -22,4 +22,5 @@ def child() -> dict:
         "board": "edexcel",
         "username": "rafi_7",
         "password": "child-password-123",
+        "consent": True,
     }

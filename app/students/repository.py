@@ -19,5 +19,10 @@ class StudentRepository:
         self.db.flush()
         return student
 
+    def lock(self, student_id: uuid.UUID) -> None:
+        """Holds the student's row until the commit, so changes to who may see or approve them
+        happen one at a time."""
+        self.db.execute(select(Student.id).where(Student.id == student_id).with_for_update())
+
     def get_by_user_id(self, user_id: uuid.UUID) -> Student | None:
         return self.db.scalar(select(Student).where(Student.user_id == user_id))

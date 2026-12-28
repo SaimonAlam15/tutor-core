@@ -23,14 +23,21 @@ class SafetyFlagRepository:
         )
 
     def page(self, *, reviewed: bool, limit: int, offset: int) -> Sequence[SafetyFlag]:
-        """Unreviewed: oldest first, like a queue. Reviewed: most recently reviewed first."""
+        """Unreviewed: those about to be erased with their account first, then oldest first.
+        Reviewed: most recently reviewed first."""
         order = (
             (SafetyFlag.reviewed_at.desc(), SafetyFlag.id.desc())
             if reviewed
-            else (SafetyFlag.created_at, SafetyFlag.id)
+            else (
+                User.deletion_requested_at.asc().nulls_last(),
+                SafetyFlag.created_at,
+                SafetyFlag.id,
+            )
         )
         return self.db.scalars(
             select(SafetyFlag)
+            .outerjoin(Student, Student.id == SafetyFlag.student_id)
+            .outerjoin(User, User.id == Student.user_id)
             .options(joinedload(SafetyFlag.turn), joinedload(SafetyFlag.session))
             .where(_reviewed(reviewed))
             .order_by(*order)

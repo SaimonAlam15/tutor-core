@@ -82,6 +82,35 @@ describe("admin safety screen", () => {
     expect((list.init!.headers as Record<string, string>).Authorization).toBe(`Bearer ${token("admin")}`);
   });
 
+  it("opens the queue after an admin signs in, not a blank page", async () => {
+    let signedIn = false;
+    handler = (url) => {
+      if (url === "/auth/login") {
+        signedIn = true;
+        return [200, { access_token: token("admin") }];
+      }
+      if (url.startsWith("/admin/safety-flags") && signedIn) return [200, page];
+      return [401, {}];
+    };
+    renderAt("/");
+    await userEvent.type(await screen.findByLabelText("Email or username"), "admin@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "longenough");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("“my brother hits me”")).toBeInTheDocument();
+  });
+
+  it("warns when a flag will be erased with its account", async () => {
+    const erased_on = "2027-01-04T09:00:00Z";
+    handler = (url) => {
+      if (url === "/auth/refresh") return [200, { access_token: token("admin") }];
+      if (url === "/admin/safety-flags/7") return [200, { ...detail, erased_on }];
+      return [200, { total: 1, items: [{ ...summary, erased_on }] }];
+    };
+    renderAt("/admin/safety");
+    await userEvent.click(await screen.findByText(/Erased after January 4, 2027/));
+    expect(await screen.findByText("This account is being deleted.")).toBeInTheDocument();
+  });
+
   it("refreshes the access token once on a 401 and retries", async () => {
     let refreshes = 0;
     let lists = 0;

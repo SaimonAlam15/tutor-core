@@ -15,7 +15,17 @@ export function SignupPage() {
         busyLabel="Creating your account…"
         onSubmit={(body) => register("/students/register", pilot.withCode(body))}
         extraFields={
-          pilot.required && <PilotCodeField code={pilot.code} setCode={pilot.setCode} />
+          <>
+            {pilot.required && <PilotCodeField code={pilot.code} setCode={pilot.setCode} />}
+            <p className="small muted">
+              A parent needs to approve your account before you can use the tutor. We'll give you a
+              link to send them. Read our{" "}
+              <Link to="/privacy" target="_blank">
+                privacy notice
+              </Link>
+              .
+            </p>
+          </>
         }
       />
       <p className="muted center-text">

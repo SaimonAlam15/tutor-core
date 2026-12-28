@@ -18,7 +18,7 @@ STUDENT = {
     "password": "correct-horse-battery",
 }
 PARENT = {"display_name": "Nadia", "email": "nadia@example.com", "password": "correct-horse-1"}
-CHILD = {**STUDENT, "username": "rafi_7", "display_name": "Rafi"}
+CHILD = {**STUDENT, "username": "rafi_7", "display_name": "Rafi", "consent": True}
 
 
 def make_client(db_factory, **settings) -> TestClient:
@@ -41,7 +41,8 @@ def test_signup_code_check_ignores_case_and_spaces():
 def test_signup_options_say_whether_a_code_is_needed(db_factory):
     open_ = make_client(db_factory).get("/auth/signup-options").json()
     gated = make_client(db_factory, signup_code="x").get("/auth/signup-options").json()
-    assert open_ == {"code_required": False} and gated == {"code_required": True}
+    assert open_ == {"code_required": False, "privacy_contact": None}
+    assert gated["code_required"] is True
 
 
 @pytest.mark.parametrize(

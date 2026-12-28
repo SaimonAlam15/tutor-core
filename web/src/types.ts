@@ -36,6 +36,7 @@ export interface FlagSummary {
   tutor_message: string;
   reviewed_at: string | null;
   outcome: ReviewOutcome | null;
+  erased_on?: string | null; // the account is being deleted: this goes too, reviewed or not
 }
 
 export interface FlagPage {
@@ -100,6 +101,7 @@ export interface StudentProfile {
   board: Board;
   language: Language;
   interests: string;
+  has_consent?: boolean; // a parent agreed; without it the tutor refuses questions
 }
 
 export interface SessionSummary {
@@ -152,6 +154,12 @@ export interface ParentProfile {
   id: string;
   display_name: string;
   report_frequency: ReportFrequency;
+}
+
+/** A linked child's account, as the parent sees it. */
+export interface ChildProfile extends StudentProfile {
+  has_consent: boolean;
+  deletion_due: string | null; // set while the account is waiting to be deleted
 }
 
 export interface InvitePreview {

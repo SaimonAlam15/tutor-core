@@ -14,6 +14,8 @@ const child = {
   board: "cambridge",
   language: "English",
   interests: "",
+  has_consent: true,
+  deletion_due: null,
 };
 const summary = {
   id: "sess1",
@@ -157,9 +159,16 @@ describe("parent app", () => {
     await user.type(screen.getByLabelText("Username"), "rafi");
     await user.type(screen.getByLabelText(/^Password/), "longenough");
     await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(calls.some((c) => c.init?.body)).toBe(false); // not before agreeing to the notice
+    await user.click(screen.getByRole("checkbox", { name: /parent or guardian/ }));
+    await user.click(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByRole("heading", { name: "Rafi" })).toBeInTheDocument();
-    expect(bodyOf("/parents/me/children")).toMatchObject({ display_name: "Rafi", username: "rafi" });
+    expect(bodyOf("/parents/me/children")).toMatchObject({
+      display_name: "Rafi",
+      username: "rafi",
+      consent: true,
+    });
     expect(screen.getByText("No questions in this period.")).toBeInTheDocument();
   });
 
@@ -296,7 +305,10 @@ describe("invite links", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     // back on the invite page, signed in
-    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await screen.findByRole("button", { name: "Accept" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I'm Rafi's parent or guardian/ }));
+    await user.click(screen.getByRole("button", { name: "Accept" }));
+    expect(bodyOf("/invites/tok1/accept")).toEqual({ consent: true });
     expect(await screen.findByText("You're now linked with Rafi.")).toBeInTheDocument();
     expect(sessionStorage.getItem("pendingInvite")).toBeNull();
   });

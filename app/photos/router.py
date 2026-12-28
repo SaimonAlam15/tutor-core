@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from ..core.config import Settings, get_settings
-from ..students.deps import get_current_student
+from ..students.deps import get_consented_student
 from ..students.models import Student
 from .deps import get_photo_service
 from .schemas import ReadPhotoRequest, ReadPhotoResponse
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/photos", tags=["photos"])
 )
 def read(
     data: ReadPhotoRequest,
-    student: Student = Depends(get_current_student),
+    student: Student = Depends(get_consented_student),
     photos: PhotoService = Depends(get_photo_service),
     settings: Settings = Depends(get_settings),
 ) -> ReadPhotoResponse:

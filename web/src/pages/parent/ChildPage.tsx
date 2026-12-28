@@ -161,6 +161,9 @@ export function ChildPage() {
         Some messages may be left out of what you see here. Our team reviews anything the tutor
         flags as a worry and will contact you if needed.
       </p>
+      <p>
+        <Link to={`/child/${childId}/account`}>Account and privacy</Link>
+      </p>
     </>
   );
 }

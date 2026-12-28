@@ -182,3 +182,14 @@ label.photo-button.disabled { opacity: 0.5; cursor: default; }
 .mode-pick button { min-height: 40px; }
 .notice button.link { display: inline; width: auto; margin: 0; padding: 0; min-height: 0; color: var(--blue); text-decoration: underline; }
 .live-reply { margin: 12px 0; list-style: none; }
+
+/* --- consent, privacy notice, deleting an account --- */
+input[type="checkbox"], input[type="radio"] { width: auto; }
+.notice > p:first-child { margin-top: 0; }
+.prose { line-height: 1.55; }
+.prose h2 { margin-top: 20px; }
+.prose .panel h2 { margin-top: 0; }
+.prose ul { padding-left: 20px; margin: 8px 0; }
+.prose li { margin-bottom: 6px; }
+button.danger { background: var(--red); border-color: var(--red); }
+button.secondary.danger { background: #fff; color: var(--red); }

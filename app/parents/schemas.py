@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from ..accounts.models import Role
 from ..accounts.schemas import Password
+from ..students.schemas import StudentAccountCreate, StudentProfile
 from .models import ReportFrequency
 
 
@@ -39,6 +40,18 @@ class ParentUpdate(BaseModel):
     report_frequency: ReportFrequency | None = None
 
 
+class ChildCreate(StudentAccountCreate):
+    """A parent makes their child's account. They must agree to the privacy notice first."""
+
+    consent: Literal[True]
+
+
+class ChildProfile(StudentProfile):
+    """What a parent sees about a linked child's account."""
+
+    deletion_due: datetime | None  # set while the account is waiting to be deleted
+
+
 class InviteCreated(BaseModel):
     """The raw token is only ever shown here. The app turns it into a link, e.g. /invite/<token>."""
 
@@ -54,6 +67,12 @@ class InvitePreview(BaseModel):
     inviter_role: Role
     invitee_role: Role
     expires_at: datetime
+
+
+class AcceptInvite(BaseModel):
+    """A parent can agree to the child using the tutor in the same step. Ignored for students."""
+
+    consent: bool = False
 
 
 class InviteAccepted(BaseModel):

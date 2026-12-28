@@ -29,6 +29,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[Role] = mapped_column(str_enum(Role))  # student|parent|admin
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # set when someone asked to delete the account: it can't be used from then on, and
+    # app.privacy.purge deletes it for good after DELETION_GRACE_DAYS
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RefreshToken(Base):
