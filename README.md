@@ -225,6 +225,15 @@ on the server:
 uv run python -m app.accounts.create_admin admin@example.com   # asks for the password twice
 ```
 
+If someone forgets their password (students, parents or admins), set a new one on the server.
+Passwords are stored only as argon2 hashes, so the old one can't be looked up. This also signs the
+account out on every device. There's no "forgot password" screen yet because the app sends no email.
+
+```
+uv run python -m app.accounts.reset_password rafi_7   # email or username; asks twice
+make password login=rafi_7                            # the same, in Docker
+```
+
 ```
 GET  /admin/safety-flags                  unreviewed queue: accounts being deleted first, then oldest; total for a badge
 GET  /admin/safety-flags?reviewed=true    past reviews, newest first (limit/offset to page)
