@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     # how a student aged 13 or over shows that a parent agreed. parent_link: a parent agrees
     # themselves, through a link or a linked account. student_tick: the student ticks that they
     # have permission. Under 13 always needs the parent.
+    # Switching also needs new words on the sign-up form (web/src/pages/SignupPage.tsx), which
+    # promises everyone a link.
     teen_consent: Literal["parent_link", "student_tick"] = "parent_link"
     # days between asking to delete an account and app.privacy.purge erasing its data. The
     # privacy notice says 7: change both together
