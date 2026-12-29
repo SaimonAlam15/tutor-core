@@ -4,6 +4,7 @@ import { ApiError, api } from "../api";
 import type { StudentProfile } from "../types";
 import { BirthDateField } from "./BirthDateField";
 import { InviteLinkPanel } from "./InviteLinkPanel";
+import { PermissionWhy } from "./PermissionWhy";
 
 /** Takes the place of the question box while the student may not use the tutor yet, and gets
  * them what's missing. */
@@ -34,6 +35,7 @@ export function PermissionPanel({
               They don't need an account, and saying yes doesn't let them see your questions or
               progress.
             </p>
+            <PermissionWhy />
             <p>
               They'll leave a phone number or email. We only use it if we're worried about your
               safety, or to check this permission.
