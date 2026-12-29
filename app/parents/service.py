@@ -40,6 +40,10 @@ class ChildIsAdult(Exception):
     show the client."""
 
 
+class ChildHasEmail(Exception):
+    """The child can reset their own password. Safe to show the client."""
+
+
 class ParentService:
     def __init__(
         self,
@@ -122,6 +126,21 @@ class ParentService:
         self.db.commit()
         return self._profile(child)
 
+    def set_child_password(
+        self, parent: Parent, student_id: uuid.UUID, password: str
+    ) -> ChildProfile:
+        """For a child who signs in with a username, so can't get a reset link by email. Signs
+        them out everywhere. Raises ChildIsAdult or ChildHasEmail."""
+        child = self._minor(parent, student_id)
+        if child.user.email is not None:
+            raise ChildHasEmail(
+                f'{child.display_name} can use "Forgot password?" on the sign-in page to get a '
+                "link by email"
+            )
+        child.user.parent_reset_at = datetime.now(UTC)
+        self.auth.set_password(child.user, password)
+        return self._profile(child)
+
     def adults(self, parent: Parent, student_id: uuid.UUID) -> ChildAdults:
         """Everyone who can see the child, so no one is linked without the others knowing."""
         return self.links.adults(parent, self._child(parent, student_id))
@@ -164,6 +183,8 @@ class ParentService:
         return ChildProfile(
             **base.model_dump(),
             deletion_due=self.auth.deletion_due(child.user),
+            username=child.user.username,
+            has_email=child.user.email is not None,
             link_requests=self.links.waiting_count(child),
         )
 

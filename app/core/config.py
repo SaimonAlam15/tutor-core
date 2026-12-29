@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tutor_core.pricing import DEFAULT_PRICES, ModelPrice
@@ -66,6 +66,19 @@ class Settings(BaseSettings):
     login_max_failures: int = 10
     login_window_minutes: int = 15
 
+    # email (password resets, safety alerts), see core/mail.py. Any SMTP service: port 587 uses
+    # STARTTLS and 465 uses TLS. Without SMTP_HOST, dev writes emails to the log instead.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True  # False only for a local test inbox
+    mail_from: str | None = None  # the address emails come from; defaults to smtp_user
+    app_name: str = "Tutor"  # the sender's name, and what emails call the app
+    # where people open the app, for links in emails: no /app at the end. The default is Docker's
+    app_url: str = "http://localhost:8003"
+    reset_minutes: int = Field(default=60, ge=1)  # how long a password reset link works
+
     # privacy: who runs the app and how to reach them, shown in the privacy notice
     # (e.g. "Tutor team, privacy@example.com")
     privacy_contact: str | None = None
@@ -83,6 +96,11 @@ class Settings(BaseSettings):
     # MODEL_PRICES='{"gpt-6.1-terra": {"input": 1.0, "cached_input": 0.05, "output": 5.0}}'
     model_prices: dict[str, ModelPrice] = {}
 
+    @field_validator("app_url")
+    @classmethod
+    def _no_trailing_slash(cls, url: str) -> str:
+        return url.rstrip("/")
+
     @model_validator(mode="after")
     def _production_safe(self) -> Settings:
         if self.app_env == "production":
@@ -95,7 +113,16 @@ class Settings(BaseSettings):
                 raise ValueError("production needs TUTOR_PROVIDER=openai or anthropic")
             if not (self.privacy_contact or "").strip():
                 raise ValueError("production needs PRIVACY_CONTACT, for the privacy notice")
+            if not self.smtp_host or not self.sender():
+                raise ValueError("production needs SMTP_HOST and MAIL_FROM, for safety alerts")
+            if not self.smtp_starttls and self.smtp_port != 465:
+                raise ValueError("production needs SMTP_STARTTLS=true")
+            if not self.app_url.startswith("https://"):
+                raise ValueError("production needs APP_URL=https://..., for links in emails")
         return self
+
+    def sender(self) -> str | None:
+        return self.mail_from or self.smtp_user
 
     def api_key(self) -> str | None:
         key = {"openai": self.openai_api_key, "anthropic": self.anthropic_api_key}.get(

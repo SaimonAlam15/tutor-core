@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from ..accounts.models import User
+from ..accounts.models import Role, User
 from ..parents.models import Parent, ParentStudent
 from ..sessions.models import SafetyFlag
 from ..students.models import ParentConsent, Student
@@ -51,6 +51,30 @@ class SafetyFlagRepository:
         if for_update:
             stmt = stmt.with_for_update()
         return self.db.scalar(stmt)
+
+    def claim_unalerted(self, limit: int = 50) -> Sequence[SafetyFlag]:
+        """Unreviewed flags the admins haven't been emailed about, oldest first. Locks them and
+        skips locked ones, so two API processes never send the same alert."""
+        return self.db.scalars(
+            select(SafetyFlag)
+            .where(SafetyFlag.alerted_at.is_(None), _reviewed(False))
+            .order_by(SafetyFlag.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        ).all()
+
+    def admin_emails(self) -> list[str]:
+        return list(
+            self.db.scalars(
+                select(User.email)
+                .where(
+                    User.role == Role.ADMIN,
+                    User.email.is_not(None),
+                    User.deletion_requested_at.is_(None),
+                )
+                .order_by(User.created_at)
+            )
+        )
 
     def students(self, student_ids: Sequence) -> dict:
         """Student profiles by id, with their user row (for the login)."""

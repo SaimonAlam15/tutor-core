@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from . import models  # noqa: F401  (register every table before the first query)
@@ -10,6 +14,7 @@ from .parents.router import invites_router
 from .parents.router import router as parents_router
 from .photos.router import router as photos_router
 from .reports.router import router as reports_router
+from .safety import alerts
 from .safety.router import router as safety_router
 from .sessions.router import router as sessions_router
 from .students.consent_router import router as consents_router
@@ -18,8 +23,16 @@ from .tutoring.router import router as tutoring_router
 from .usage.router import router as usage_router
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    stop = threading.Event()
+    threading.Thread(target=alerts.run, args=(stop,), name="safety-alerts", daemon=True).start()
+    yield
+    stop.set()
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="tutor-core API", version="0.1.0")
+    app = FastAPI(title="tutor-core API", version="0.1.0", lifespan=_lifespan)
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:

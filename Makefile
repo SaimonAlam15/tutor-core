@@ -1,6 +1,6 @@
 # Shortcuts for running the app in Docker. Type `make` to list them.
 .DEFAULT_GOAL := help
-.PHONY: help up stop restart logs ps db migrate psql admin password costs purge test lint disk clean
+.PHONY: help up stop restart logs ps db migrate psql admin password email costs purge test lint disk clean
 
 help: ## List these commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -41,6 +41,10 @@ admin: ## Create an admin: make admin email=you@example.com
 password: ## Set a new password for someone locked out: make password login=rafi_7
 	@test -n "$(login)" || { echo "Usage: make password login=<email or username>"; exit 1; }
 	docker compose exec app python -m app.accounts.reset_password "$(login)"
+
+email: ## Send a test email: make email to=you@example.com
+	@test -n "$(to)" || { echo "Usage: make email to=you@example.com"; exit 1; }
+	docker compose exec app python -m app.core.mail "$(to)"
 
 costs: ## AI cost report for the last 30 days
 	docker compose exec app python -m app.usage.report

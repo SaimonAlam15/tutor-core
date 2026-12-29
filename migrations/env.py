@@ -12,7 +12,8 @@ from app.core.db import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # keep the app's own loggers on: the tests run migrations in the same process
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 url = context.get_x_argument(as_dictionary=True).get("url") or get_settings().database_url
 config.set_main_option("sqlalchemy.url", url)

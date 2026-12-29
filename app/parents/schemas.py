@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from ..accounts.models import Role
-from ..accounts.schemas import Password
+from ..accounts.schemas import Password, PasswordConfirm
 from ..students.models import Permission
 from ..students.schemas import StudentAccountCreate, StudentProfile
 from .models import ReportFrequency
@@ -51,7 +51,15 @@ class ChildProfile(StudentProfile):
     """What a parent sees about a linked child's account."""
 
     deletion_due: datetime | None  # set while the account is waiting to be deleted
+    username: str | None  # what the child signs in with, unless it's an email
+    has_email: bool  # then the child resets a forgotten password by email, not the parent
     link_requests: int  # adults waiting for this parent to approve them
+
+
+class ChildNewPassword(PasswordConfirm):
+    """`password` is the parent's own, `new_password` the child's."""
+
+    new_password: Password
 
 
 class LinkedAdult(BaseModel):

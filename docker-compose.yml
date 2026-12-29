@@ -46,6 +46,7 @@ services:
       DATABASE_URL: postgresql+psycopg://tutor:tutor@postgres:5432/tutor_core
       APP_ENV: dev
       COOKIE_SECURE: "false" # local http
+      APP_URL: http://localhost:8003 # for links in emails
     volumes:
       - ./app:/app/app:ro
       - ./tutor_core:/app/tutor_core:ro

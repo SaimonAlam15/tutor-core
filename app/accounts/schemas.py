@@ -26,6 +26,19 @@ class TokenResponse(BaseModel):
 Password = Annotated[str, Field(min_length=8, max_length=200)]
 
 
+class ForgotPassword(BaseModel):
+    login: str = Field(min_length=1, max_length=254)
+
+
+class ResetPassword(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    password: Password
+
+
+class Done(BaseModel):
+    status: Literal["ok"] = "ok"
+
+
 class PasswordConfirm(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 

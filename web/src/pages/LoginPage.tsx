@@ -1,10 +1,11 @@
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, login } from "../api";
 import { pendingInvite } from "../invite";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const changed = (useLocation().state as { passwordChanged?: boolean } | null)?.passwordChanged;
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function LoginPage() {
   return (
     <main className="login">
       <h1>Sign in</h1>
+      {changed && <p role="status">Your password is changed. Sign in with the new one.</p>}
       <form onSubmit={submit}>
         <label>
           Email or username
@@ -61,6 +63,9 @@ export function LoginPage() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
+      <p className="center-text">
+        <Link to="/forgot-password">Forgot password?</Link>
+      </p>
       <p className="muted center-text">
         Student? <Link to="/signup">Create a student account</Link>
         <br />

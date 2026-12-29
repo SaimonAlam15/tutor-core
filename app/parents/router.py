@@ -21,6 +21,7 @@ from .schemas import (
     AcceptInvite,
     ChildAdults,
     ChildCreate,
+    ChildNewPassword,
     ChildProfile,
     InviteAccepted,
     InviteCreated,
@@ -31,6 +32,7 @@ from .schemas import (
     ParentUpdate,
 )
 from .service import (
+    ChildHasEmail,
     ChildIsAdult,
     ChildNotFound,
     InviteGone,
@@ -197,6 +199,30 @@ def keep_child(
     """Cancels the deletion while the account is still in its waiting period."""
     with _not_yours():
         return parents.cancel_child_deletion(parent, student_id)
+
+
+@router.post(
+    "/me/children/{student_id}/password",
+    response_model=ChildProfile,
+    dependencies=[Depends(confirm_password)],
+    responses={
+        **_NOT_YOURS,
+        **_WRONG_PASSWORD,
+        409: {"description": "The child has an email, so they reset it themselves"},
+    },
+)
+def set_child_password(
+    student_id: uuid.UUID,
+    body: ChildNewPassword,
+    parent: Parent = Depends(get_current_parent),
+    parents: ParentService = Depends(get_parent_service),
+) -> ChildProfile:
+    """A new password for a child who forgot theirs and has no email."""
+    with _not_yours():
+        try:
+            return parents.set_child_password(parent, student_id, body.new_password)
+        except ChildHasEmail as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
 @router.get("/me/children/{student_id}/adults", response_model=ChildAdults, responses=_NOT_YOURS)

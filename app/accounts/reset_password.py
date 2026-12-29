@@ -1,5 +1,5 @@
-"""Set a new password for any account (the old one can't be recovered, only its hash is stored).
-Run this on the server:
+"""Set a new password for any account, e.g. a student who has no email to get a reset link.
+The old one can't be recovered, only its hash is stored. Run this on the server:
 
     uv run python -m app.accounts.reset_password rafi_7
 

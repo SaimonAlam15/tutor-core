@@ -6,6 +6,7 @@ import { FamiliesPage } from "./pages/admin/FamiliesPage";
 import { FlagDetailPage } from "./pages/admin/FlagDetailPage";
 import { FlagQueuePage } from "./pages/admin/FlagQueuePage";
 import { pendingInvite } from "./invite";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
 import { AddChildPage } from "./pages/parent/AddChildPage";
@@ -18,6 +19,7 @@ import { ManagePermissionPage } from "./pages/ManagePermissionPage";
 import { PermissionPage } from "./pages/PermissionPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { ParentSignupPage } from "./pages/ParentSignupPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SignupPage } from "./pages/SignupPage";
 import { HomePage } from "./pages/student/HomePage";
 import { ProfilePage } from "./pages/student/ProfilePage";
@@ -167,6 +169,7 @@ function ParentApp() {
 function SignedOut() {
   return (
     <Routes>
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/signup/parent" element={<ParentSignupPage />} />
       <Route
@@ -202,6 +205,7 @@ function SignedOut() {
 
 export function App() {
   const { signedIn, role } = useAuth();
+  const { pathname } = useLocation();
   const [restoring, setRestoring] = useState(true);
 
   // a reload loses the in-memory access token: get a new one from the refresh cookie
@@ -210,6 +214,8 @@ export function App() {
   }, []);
 
   if (restoring) return <p className="center muted">Loading…</p>;
+  // from an email, so it has to work on a phone where someone is signed in
+  if (pathname === "/reset-password") return <ResetPasswordPage />;
   if (!signedIn) return <SignedOut />;
   if (role === "admin") return <AdminApp />;
   if (role === "student") return <StudentApp />;
