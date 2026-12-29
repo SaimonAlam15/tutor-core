@@ -75,7 +75,7 @@ describe("privacy notice", () => {
 describe("student sign-up", () => {
   it("says a parent has to agree, and why, before the form", async () => {
     open("/signup", null, () => [404, {}]);
-    const why = await screen.findByText(/sent to an AI company/);
+    const why = await screen.findByText(/a guardian or parent is okay with that/);
     const name = screen.getByLabelText("Your name");
     expect(why.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
@@ -99,7 +99,7 @@ describe("a student who may not use the tutor yet", () => {
   it("gets a link for a parent that says they won't see any work", async () => {
     const user = home("needs_parent");
     expect(await screen.findByText(/doesn't let them see your questions/)).toBeInTheDocument();
-    expect(screen.getByText(/sent to an AI company/)).toBeInTheDocument();
+    expect(screen.getByText(/a guardian or parent is okay with that/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ask the tutor" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Create permission link" }));
     expect(await screen.findByLabelText("Permission link")).toHaveValue(
