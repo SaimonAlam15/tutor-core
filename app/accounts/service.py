@@ -116,3 +116,9 @@ class AuthService:
         return self.users.add(
             User(email=email, username=username, password_hash=hash_password(password), role=role)
         )
+
+    def set_password(self, user: User, password: str) -> None:
+        """Replace the password and sign the user out on every device. Commits."""
+        user.password_hash = hash_password(password)
+        self.tokens.revoke_all_for_user(user.id, _now())
+        self.db.commit()
