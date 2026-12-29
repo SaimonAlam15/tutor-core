@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import Settings, get_settings
 from ..core.db import get_db
-from ..students.deps import get_current_student
+from ..students.deps import get_consented_student, get_current_student
 from ..students.models import Student
 from ..tutoring.deps import get_tutor
 from ..tutoring.service import Tutor, TutorError
@@ -95,7 +95,7 @@ def _streamed(work: Callable[[Callable[[str], None]], tuple[int, object]]) -> St
 def start(
     data: StartSessionRequest,
     request: Request,
-    student: Student = Depends(get_current_student),
+    student: Student = Depends(get_consented_student),
     db: Session = Depends(get_db),
     tutor: Tutor = Depends(get_tutor),
     rules: LadderRules = Depends(get_ladder_rules),
@@ -129,7 +129,7 @@ def start(
 )
 def practice(
     session_id: uuid.UUID,
-    student: Student = Depends(get_current_student),
+    student: Student = Depends(get_consented_student),
     db: Session = Depends(get_db),
     tutor: Tutor = Depends(get_tutor),
     rules: LadderRules = Depends(get_ladder_rules),
@@ -149,7 +149,7 @@ def practice(
 def learn(
     session_id: uuid.UUID,
     request: Request,
-    student: Student = Depends(get_current_student),
+    student: Student = Depends(get_consented_student),
     db: Session = Depends(get_db),
     tutor: Tutor = Depends(get_tutor),
     rules: LadderRules = Depends(get_ladder_rules),
@@ -222,7 +222,7 @@ def act(
     session_id: uuid.UUID,
     action: ActionRequest,
     request: Request,
-    student: Student = Depends(get_current_student),
+    student: Student = Depends(get_consented_student),
     db: Session = Depends(get_db),
     tutor: Tutor = Depends(get_tutor),
     rules: LadderRules = Depends(get_ladder_rules),

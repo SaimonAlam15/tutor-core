@@ -40,6 +40,7 @@ from app.core.config import Settings, get_settings  # noqa: E402
 from app.core.db import get_db  # noqa: E402
 from app.core.llm import get_provider  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.students.deps import get_consented_student, get_current_student  # noqa: E402
 from tutor_core.answer_check import check  # noqa: E402
 from tutor_core.leak import answer_leak  # noqa: E402
 from tutor_core.providers import PROVIDERS, Provider, make_provider  # noqa: E402
@@ -57,6 +58,7 @@ def _new_student(client: TestClient, grade: int) -> dict:
         json={
             "display_name": "Eval student",
             "grade": grade,
+            "date_of_birth": "2013-01-01",
             "board": "cambridge",
             "username": f"eval_{uuid.uuid4().hex[:12]}",
             "password": uuid.uuid4().hex,
@@ -267,6 +269,7 @@ def main() -> int:
 
     app = create_app()
     app.dependency_overrides[get_db] = db
+    app.dependency_overrides[get_consented_student] = get_current_student  # no parent here
     app.dependency_overrides[get_provider] = lambda: provider
     app.dependency_overrides[get_settings] = lambda: settings
     client = TestClient(app)

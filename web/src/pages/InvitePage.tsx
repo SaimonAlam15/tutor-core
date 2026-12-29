@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, logout } from "../api";
 import { useAuth } from "../auth";
+import { ConsentCheck } from "../components/ConsentCheck";
 import { forgetInvite, rememberInvite } from "../invite";
 import type { InviteAccepted, InvitePreview } from "../types";
 
@@ -21,6 +22,7 @@ export function InvitePage() {
   const [error, setError] = useState<string | null>(null);
   const [linked, setLinked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false); // parents only: consent for the child
 
   useEffect(() => {
     api<InvitePreview>(`/invites/${encodeURIComponent(token)}`)
@@ -34,12 +36,15 @@ export function InvitePage() {
       });
   }, [token, signedIn]);
 
+  const askConsent = role === "parent" && preview?.needs_consent === true;
+
   async function accept() {
     setBusy(true);
     setError(null);
     try {
       const res = await api<InviteAccepted>(`/invites/${encodeURIComponent(token)}/accept`, {
         method: "POST",
+        ...(askConsent ? { body: JSON.stringify({ consent: agreed }) } : {}),
       });
       forgetInvite();
       setLinked(res.linked_with);
@@ -81,8 +86,8 @@ export function InvitePage() {
       <p>
         <strong>{preview.inviter_name}</strong> has invited you to link your account as {asWhat}.
         {preview.invitee_role === "parent"
-          ? " You'll get reports of what they practise with the tutor."
-          : " They'll get reports of what you practise with the tutor."}
+          ? " You'll see their progress and their conversations with the tutor."
+          : " They'll see your progress and your conversations with the tutor."}
       </p>
     );
 
@@ -126,8 +131,11 @@ export function InvitePage() {
             {error}
           </p>
         )}
+        {askConsent && preview && (
+          <ConsentCheck name={preview.inviter_name} checked={agreed} onChange={setAgreed} />
+        )}
         <div className="stack">
-          <button onClick={accept} disabled={busy}>
+          <button onClick={accept} disabled={busy || (askConsent && !agreed)}>
             {busy ? "Linking…" : "Accept"}
           </button>
           <button className="secondary" onClick={notNow}>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
-import { formatTime, outcomeLabel } from "../../format";
+import { formatDate, formatTime, outcomeLabel } from "../../format";
 import type { FlagPage } from "../../types";
 
 const PAGE_SIZE = 50;
@@ -56,6 +56,9 @@ export function FlagQueuePage() {
               </div>
               <p className="quote">“{f.student_input ?? f.question}”</p>
               <p className="muted small">Tutor: {f.tutor_message}</p>
+              {f.erased_on && (
+                <span className="pill escalate">Erased after {formatDate(f.erased_on)}</span>
+              )}
               {f.reviewed_at && <span className={`pill ${f.outcome}`}>{outcomeLabel(f.outcome)}</span>}
             </Link>
           </li>

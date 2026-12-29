@@ -36,6 +36,7 @@ export interface FlagSummary {
   tutor_message: string;
   reviewed_at: string | null;
   outcome: ReviewOutcome | null;
+  erased_on?: string | null; // the account is being deleted: this goes too, reviewed or not
 }
 
 export interface FlagPage {
@@ -73,6 +74,8 @@ export interface FlagDetail extends FlagSummary {
   review_note: string | null;
   reviewed_by: string | null;
   parents: FlagParent[];
+  // a parent who agreed through the student's link, without an account
+  permission_from: { name: string; contact: string } | null;
   flagged_position: number;
   turns: TurnView[];
 }
@@ -100,6 +103,47 @@ export interface StudentProfile {
   board: Board;
   language: Language;
   interests: string;
+  date_of_birth: string | null;
+  permission: Permission;
+  parent_refused: boolean; // a parent said no, and none has agreed since
+}
+
+/** Whether a student may use the tutor (the first two), or what's missing. */
+export type Permission =
+  | "not_needed"
+  | "given"
+  | "needs_birth_date"
+  | "needs_parent"
+  | "needs_tick";
+
+export function canUseTutor(student: { permission: Permission }): boolean {
+  return student.permission === "given" || student.permission === "not_needed";
+}
+
+/** POST /students/me/consent-link */
+export interface ConsentLinkCreated {
+  token: string;
+  expires_at: string;
+}
+
+/** GET /consents/links/:token */
+export interface ConsentLinkPreview {
+  student_name: string;
+  age: number;
+  expires_at: string;
+}
+
+export interface ConsentAnswered {
+  student_name: string;
+  manage_token: string | null; // null if the parent disagreed
+}
+
+/** /consents/given/:token, for a parent who agreed without an account */
+export interface GivenConsent {
+  student_name: string;
+  given_at: string;
+  active: boolean;
+  deletion_due: string | null;
 }
 
 export interface SessionSummary {
@@ -154,11 +198,17 @@ export interface ParentProfile {
   report_frequency: ReportFrequency;
 }
 
+/** A linked child's account, as the parent sees it. */
+export interface ChildProfile extends StudentProfile {
+  deletion_due: string | null; // set while the account is waiting to be deleted
+}
+
 export interface InvitePreview {
   inviter_name: string;
   inviter_role: "student" | "parent";
   invitee_role: "student" | "parent";
   expires_at: string;
+  needs_consent: boolean; // the child still needs a parent's permission to use the tutor
 }
 
 export interface InviteAccepted {

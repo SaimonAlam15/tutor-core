@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { logout, refresh } from "./api";
 import { useAuth } from "./auth";
 import { FlagDetailPage } from "./pages/admin/FlagDetailPage";
@@ -8,15 +8,27 @@ import { pendingInvite } from "./invite";
 import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
 import { AddChildPage } from "./pages/parent/AddChildPage";
+import { ChildAccountPage } from "./pages/parent/ChildAccountPage";
 import { ChildPage } from "./pages/parent/ChildPage";
 import { ChildSessionPage } from "./pages/parent/ChildSessionPage";
 import { ParentHomePage } from "./pages/parent/ParentHomePage";
 import { ParentProfilePage } from "./pages/parent/ParentProfilePage";
+import { ManagePermissionPage } from "./pages/ManagePermissionPage";
+import { PermissionPage } from "./pages/PermissionPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { ParentSignupPage } from "./pages/ParentSignupPage";
 import { SignupPage } from "./pages/SignupPage";
 import { HomePage } from "./pages/student/HomePage";
 import { ProfilePage } from "./pages/student/ProfilePage";
 import { SessionPage } from "./pages/student/SessionPage";
+
+/** A parent's permission links work signed out, and also on a phone where someone is signed in. */
+const PERMISSION_ROUTES = (
+  <>
+    <Route path="/permission/:token" element={<PermissionPage />} />
+    <Route path="/permission/manage/:token" element={<ManagePermissionPage />} />
+  </>
+);
 
 function AdminOnly({ role }: { role: string | null }) {
   return (
@@ -65,9 +77,13 @@ function AdminApp() {
       </header>
       <main>
         <Routes>
+          {/* not a redirect: signing in also goes to "/", which left a redirect here blank */}
+          <Route path="/" element={<FlagQueuePage />} />
           <Route path="/admin/safety" element={<FlagQueuePage />} />
           <Route path="/admin/safety/:flagId" element={<FlagDetailPage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          {PERMISSION_ROUTES}
           <Route path="*" element={<Fallback home="/admin/safety" />} />
         </Routes>
       </main>
@@ -97,6 +113,8 @@ function StudentApp() {
           <Route path="/s/:sessionId" element={<SessionPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          {PERMISSION_ROUTES}
           <Route path="/admin/*" element={<AdminOnly role="student" />} />
           <Route path="*" element={<Fallback />} />
         </Routes>
@@ -126,9 +144,12 @@ function ParentApp() {
           <Route path="/" element={<ParentHomePage />} />
           <Route path="/children/new" element={<AddChildPage />} />
           <Route path="/child/:childId" element={<ChildPage />} />
+          <Route path="/child/:childId/account" element={<ChildAccountPage />} />
           <Route path="/child/:childId/s/:sessionId" element={<ChildSessionPage />} />
           <Route path="/profile" element={<ParentProfilePage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          {PERMISSION_ROUTES}
           <Route path="/admin/*" element={<AdminOnly role="parent" />} />
           <Route path="*" element={<Fallback />} />
         </Routes>
@@ -150,6 +171,24 @@ function SignedOut() {
           </main>
         }
       />
+      <Route
+        path="/privacy"
+        element={
+          <main>
+            <PrivacyPage />
+            <Link to="/">Go to sign in</Link>
+          </main>
+        }
+      />
+      <Route
+        element={
+          <main>
+            <Outlet />
+          </main>
+        }
+      >
+        {PERMISSION_ROUTES}
+      </Route>
       <Route path="*" element={<LoginPage />} />
     </Routes>
   );

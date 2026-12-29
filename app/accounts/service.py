@@ -48,6 +48,26 @@ class AuthService:
             return None
         return user if verify_password(password, user.password_hash) else None
 
+    def password_matches(self, user: User, password: str) -> bool:
+        return verify_password(password, user.password_hash)
+
+    def request_deletion(self, user: User) -> None:
+        """Closes the account now: signed out everywhere and no more sign-ins. app.privacy.purge
+        deletes the data after the waiting period. Flushes only: the caller commits."""
+        if user.deletion_requested_at is None:
+            user.deletion_requested_at = _now()
+        self.tokens.revoke_all_for_user(user.id, _now())
+        self.db.flush()
+
+    def deletion_due(self, user: User) -> datetime | None:
+        if user.deletion_requested_at is None:
+            return None
+        return user.deletion_requested_at + timedelta(days=self.settings.deletion_grace_days)
+
+    def gone_before(self) -> datetime:
+        """Accounts asked to be deleted before this are past their waiting period."""
+        return _now() - timedelta(days=self.settings.deletion_grace_days)
+
     def issue_tokens(self, user: User) -> tuple[str, str]:
         """Returns (access token, raw refresh token). Commits."""
         raw, token_hash = new_refresh_token()
@@ -75,6 +95,9 @@ class AuthService:
             return None
         row.revoked_at = _now()
         user = self.users.get(row.user_id)
+        if user.deletion_requested_at is not None:
+            self.db.commit()
+            return None
         return self.issue_tokens(user)  # commits the revoke and the new token together
 
     def logout(self, raw: str) -> None:

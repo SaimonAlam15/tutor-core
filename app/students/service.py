@@ -2,22 +2,28 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy.orm import Session
 
 from ..accounts.models import Role
 from ..accounts.service import AuthService
+from .consent import ConsentService
 from .models import Student
 from .repository import StudentRepository
 from .schemas import StudentAccountCreate, StudentRegisterRequest, StudentUpdate
 
-_PROFILE_FIELDS = {"display_name", "grade", "board", "language", "interests"}
+_PROFILE_FIELDS = {"display_name", "grade", "date_of_birth", "board", "language", "interests"}
 
 
 class StudentService:
-    def __init__(self, db: Session, students: StudentRepository, auth: AuthService) -> None:
+    def __init__(
+        self, db: Session, students: StudentRepository, auth: AuthService, consent: ConsentService
+    ) -> None:
         self.db = db
         self.students = students
         self.auth = auth
+        self.consent = consent
 
     def create(self, data: StudentAccountCreate) -> Student:
         """Adds the user and the student profile. Flushes only: the caller commits.
@@ -45,3 +51,9 @@ class StudentService:
             setattr(student, field, value)
         self.db.commit()
         return student
+
+    def request_deletion(self, student: Student) -> datetime:
+        """The student deletes their own account. Returns when the data goes."""
+        self.auth.request_deletion(student.user)
+        self.db.commit()
+        return self.auth.deletion_due(student.user)

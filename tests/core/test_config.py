@@ -10,6 +10,7 @@ GOOD = {
     "jwt_secret": "a" * 40,
     "cookie_secure": True,
     "tutor_provider": "openai",
+    "privacy_contact": "Tutor team, privacy@example.com",
 }
 
 
@@ -24,6 +25,7 @@ def test_production_with_real_settings_starts():
         ({"jwt_secret": "short"}, "JWT_SECRET"),
         ({"cookie_secure": False}, "COOKIE_SECURE"),
         ({"tutor_provider": "mock"}, "TUTOR_PROVIDER"),
+        ({"privacy_contact": " "}, "PRIVACY_CONTACT"),
     ],
 )
 def test_production_refuses_dev_defaults(change, message):

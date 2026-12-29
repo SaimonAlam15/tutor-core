@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import Settings, get_settings
 from ..core.db import get_db
+from ..parents.repository import ParentRepository
 from ..sessions.deps import get_ladder_rules
 from ..sessions.ladder import LadderRules
 from .repository import ReportRepository
@@ -16,4 +17,4 @@ def get_report_service(
     rules: LadderRules = Depends(get_ladder_rules),
     settings: Settings = Depends(get_settings),
 ) -> ReportService:
-    return ReportService(db, ReportRepository(db), rules, settings)
+    return ReportService(db, ReportRepository(db), ParentRepository(db), rules, settings)

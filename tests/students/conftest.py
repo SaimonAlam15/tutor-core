@@ -26,6 +26,7 @@ def registration() -> dict:
     return {
         "display_name": "Ali",
         "grade": 8,
+        "date_of_birth": "2013-01-01",
         "board": "cambridge",
         "email": "ali@example.com",
         "password": "correct-horse-battery",

@@ -2,18 +2,18 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { InviteLinkPanel } from "../../components/InviteLinkPanel";
-import { BOARDS, type StudentProfile } from "../../types";
+import { BOARDS, canUseTutor, type ChildProfile } from "../../types";
 
 export function boardLabel(board: string): string {
   return BOARDS.find((b) => b.value === board)?.label ?? board;
 }
 
 export function ParentHomePage() {
-  const [children, setChildren] = useState<StudentProfile[] | null>(null);
+  const [children, setChildren] = useState<ChildProfile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<StudentProfile[]>("/parents/me/children")
+    api<ChildProfile[]>("/parents/me/children")
       .then(setChildren)
       .catch((err) => setError(err instanceof ApiError ? err.detail : "Could not load."));
   }, []);
@@ -33,11 +33,16 @@ export function ParentHomePage() {
         <ul className="flag-list">
           {children.map((c) => (
             <li key={c.id}>
-              <Link to={`/child/${c.id}`} className="flag-card">
+              <Link to={c.deletion_due || !canUseTutor(c) ? `/child/${c.id}/account` : `/child/${c.id}`} className="flag-card">
                 <p className="quote">{c.display_name}</p>
                 <p className="small muted">
                   Grade {c.grade} · {boardLabel(c.board)}
                 </p>
+                {c.deletion_due ? (
+                  <span className="pill escalate">Being deleted</span>
+                ) : (
+                  !canUseTutor(c) && <span className="pill contact_parent">Needs your approval</span>
+                )}
               </Link>
             </li>
           ))}

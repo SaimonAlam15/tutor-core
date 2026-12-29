@@ -16,7 +16,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post(
     "/login",
     response_model=TokenResponse,
-    responses={429: {"description": "Too many failed sign-ins; see Retry-After"}},
+    responses={
+        403: {"description": "The account is being deleted"},
+        429: {"description": "Too many failed sign-ins; see Retry-After"},
+    },
 )
 def login(
     body: LoginRequest,
@@ -40,6 +43,12 @@ def login(
         throttle.failed(ip, body.login)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong email/username or password")
     throttle.succeeded(ip, body.login)
+    if user.deletion_requested_at is not None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "this account is being deleted, so it can't be used. "
+            f"To keep it, contact {settings.privacy_contact or 'the person who invited you'} soon.",
+        )
     access, raw = auth.issue_tokens(user)
     return token_response(response, access, raw, settings, native=body.client == "native")
 
@@ -82,5 +91,8 @@ def logout(
 
 @router.get("/signup-options", response_model=SignupOptions)
 def signup_options(settings: Settings = Depends(get_settings)) -> SignupOptions:
-    """Lets the sign-up screens show the pilot code box only when it's needed."""
-    return SignupOptions(code_required=settings.signup_code is not None)
+    """What the signed-out screens need: whether to show the pilot code box, and the contact
+    for the privacy notice."""
+    return SignupOptions(
+        code_required=settings.signup_code is not None, privacy_contact=settings.privacy_contact
+    )

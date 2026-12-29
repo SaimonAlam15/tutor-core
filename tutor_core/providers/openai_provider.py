@@ -16,6 +16,7 @@ class OpenAIProvider(Provider):
     def complete_with_usage(self, system: str, user: str) -> Completion:
         resp = self.client.chat.completions.create(
             model=self.model,
+            store=False,  # never kept in OpenAI's dashboard logs
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_object"},
         )
@@ -24,6 +25,7 @@ class OpenAIProvider(Provider):
     def stream_with_usage(self, system: str, user: str, on_text) -> Completion:
         stream = self.client.chat.completions.create(
             model=self.model,
+            store=False,  # never kept in OpenAI's dashboard logs
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_object"},
             stream=True,
@@ -44,6 +46,7 @@ class OpenAIProvider(Provider):
         url = f"data:{image.media_type};base64,{base64.b64encode(image.data).decode()}"
         resp = self.client.chat.completions.create(
             model=self.model,
+            store=False,  # never kept in OpenAI's dashboard logs
             messages=[
                 {"role": "system", "content": system},
                 {

@@ -155,9 +155,11 @@ def test_session_of_another_child_is_not_found(family):
         json={
             "display_name": "Mim",
             "grade": 9,
+            "date_of_birth": "2013-01-01",
             "board": "edexcel",
             "username": "mim_9",
             "password": "correct-horse-battery",
+            "consent": True,
         },
         headers=parent,
     )

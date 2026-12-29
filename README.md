@@ -20,6 +20,7 @@ app/                        FastAPI app (uvicorn app.main:app), one folder per d
   sessions/                 question sessions: models.py (tables), ladder.py (attempt/hint
                             rules), service.py, router.py (/sessions)
   safety/                   admin review of safety flags (/admin/safety-flags)
+  privacy/                  purge.py: deletes accounts whose waiting period is over
   usage/                    tokens per model call and AI cost reports (/admin/usage/costs)
 web/                        the PWA (React + Vite), served by the API at /app/
 migrations/                 Alembic migrations (alembic upgrade head)
@@ -225,7 +226,7 @@ uv run python -m app.accounts.create_admin admin@example.com   # asks for the pa
 ```
 
 ```
-GET  /admin/safety-flags                  unreviewed queue, oldest first, with total for a badge
+GET  /admin/safety-flags                  unreviewed queue: accounts being deleted first, then oldest; total for a badge
 GET  /admin/safety-flags?reviewed=true    past reviews, newest first (limit/offset to page)
 GET  /admin/safety-flags/{id}             the flag + the whole session + the linked parents
 POST /admin/safety-flags/{id}/review      {"outcome": "contact_parent", "note": "..."} (once; 409 after)
@@ -274,6 +275,8 @@ DAILY_QUESTION_LIMIT=20       # new questions per student per day (REPORT_TIMEZO
 MAX_TURNS_PER_SESSION=30      # tutor turns in one question; 0 = none
 LOGIN_MAX_FAILURES=10         # failed sign-ins per IP + login ...
 LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429 + Retry-After
+PRIVACY_CONTACT="Tutor team, privacy@example.com"   # shown in the privacy notice; production needs it
+TEEN_CONSENT=parent_link   # or student_tick: from 13, the student confirms that a parent agreed
 ```
 
 - `GET /auth/signup-options` tells the sign-up screens whether to show the pilot code box.
@@ -282,6 +285,46 @@ LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429
 - `POST /tutor/turn` is for admins only: it has no usage records or limits.
 - The failed sign-in counts live in the API process's memory, which is fine for one process.
   Behind a proxy, start uvicorn with `--proxy-headers` so the limit sees the real client address.
+
+### Parent consent, privacy and deleting accounts
+
+- **Permission is separate from linking.** A linked parent sees the student's progress and conversations.
+  A parent who only gives permission needs no account and sees nothing of the work. Students can always
+  sign up alone; linking a parent is their choice.
+- **Who needs it:** `app/students/consent.py` holds the rules. Without permission, starting or continuing a
+  session or sending a photo answers 403.
+
+  | Date of birth says | What's needed |
+  | --- | --- |
+  | under 13 | a parent agrees themselves |
+  | 13 or over | `TEEN_CONSENT=parent_link` (default): the same. `student_tick`: the student ticks that a parent agreed |
+  | 18 or over, above grade 10 | nothing. Sign-up only offers grades 6 to 10, so this can't happen yet |
+
+  The date of birth is what the student typed. They can't change it, and the parent can correct it when
+  they agree through the link. Accounts from before the question are asked once, on the home page.
+- **How a parent agrees:** by creating the child's account, when accepting the child's invite, on the
+  child's "Account and privacy" page, or without an account through a one-use link the student sends
+  (`/app/permission/<token>`, valid for `INVITE_DAYS`). On the link they can also disagree. To agree there
+  they leave a name and a phone number or email, which staff see next to a safety flag. They get a private
+  link (`/app/permission/manage/<token>`) to take it back or delete the account.
+- **After a parent says no** or withdraws, the tick box isn't enough: a parent has to agree again. Every
+  answer is kept in `parent_consents` with the notice version, how it was given and when.
+- **Privacy notice:** `web/src/pages/PrivacyPage.tsx`, at `/app/privacy`. When its meaning changes, change
+  `PRIVACY_NOTICE_VERSION` in both `web/src/privacy.ts` and `app/students/consent.py`. Consents already
+  given stay active; asking parents again after a change isn't built.
+- **Deleting an account:** students and parents delete their own, and a linked parent can delete a child's.
+  The account closes at once, and a parent (linked, or with the private link) can undo a child's deletion for `DELETION_GRACE_DAYS`
+  (7). After that this command erases the data for good. **Nothing runs it by itself, so schedule it daily
+  wherever the app is hosted:**
+
+```
+uv run python -m app.privacy.purge             # --dry-run only counts them; `make purge` in Docker
+```
+
+  Safety flags are erased too, even if nobody reviewed them. Until then they're first in the review queue
+  with their erase date, so **check the queue every day**. Parents never see that a flag exists.
+- **End of the pilot:** the notice promises to erase everyone's data 30 days after the pilot ends, except
+  for families who choose to continue. Nothing in the app does this yet.
 
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),

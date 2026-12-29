@@ -1,6 +1,9 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ApiError, api, logout } from "../../api";
+import { DeleteAccountPanel } from "../../components/DeleteAccountPanel";
 import { InviteLinkPanel } from "../../components/InviteLinkPanel";
+import { formatDate } from "../../format";
 import {
   BOARDS,
   type Board,
@@ -118,6 +121,9 @@ export function ProfilePage() {
             placeholder="football, drawing, cricket"
           />
         </label>
+        {draft.date_of_birth && (
+          <p className="small muted">Date of birth: {formatDate(draft.date_of_birth)}</p>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -130,8 +136,20 @@ export function ProfilePage() {
 
       <InviteLinkPanel
         title="Invite a parent"
-        description="A linked parent gets a report of what you've practised. They don't see anything until they accept your link."
+        description="This is up to you. A linked parent sees your progress and your conversations with the tutor. They don't see anything until they accept your link."
       />
+
+      <DeleteAccountPanel
+        title="Delete my account"
+        path="/students/me/deletion"
+        onDeleted={() => logout()}
+      >
+        You're signed out straight away, and your profile, questions and progress are erased
+        for good after 7 days. It's a good idea to talk to your parent first.
+      </DeleteAccountPanel>
+      <p className="small">
+        <Link to="/privacy">Privacy notice</Link>
+      </p>
 
       <button className="secondary wide" onClick={() => logout()}>
         Sign out

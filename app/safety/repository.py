@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from ..accounts.models import User
 from ..parents.models import Parent, ParentStudent
 from ..sessions.models import SafetyFlag
-from ..students.models import Student
+from ..students.models import ParentConsent, Student
 
 
 class SafetyFlagRepository:
@@ -23,14 +23,21 @@ class SafetyFlagRepository:
         )
 
     def page(self, *, reviewed: bool, limit: int, offset: int) -> Sequence[SafetyFlag]:
-        """Unreviewed: oldest first, like a queue. Reviewed: most recently reviewed first."""
+        """Unreviewed: those about to be erased with their account first, then oldest first.
+        Reviewed: most recently reviewed first."""
         order = (
             (SafetyFlag.reviewed_at.desc(), SafetyFlag.id.desc())
             if reviewed
-            else (SafetyFlag.created_at, SafetyFlag.id)
+            else (
+                User.deletion_requested_at.asc().nulls_last(),
+                SafetyFlag.created_at,
+                SafetyFlag.id,
+            )
         )
         return self.db.scalars(
             select(SafetyFlag)
+            .outerjoin(Student, Student.id == SafetyFlag.student_id)
+            .outerjoin(User, User.id == Student.user_id)
             .options(joinedload(SafetyFlag.turn), joinedload(SafetyFlag.session))
             .where(_reviewed(reviewed))
             .order_by(*order)
@@ -63,6 +70,17 @@ class SafetyFlagRepository:
             .where(ParentStudent.student_id == student_id)
             .order_by(ParentStudent.created_at)
         ).all()
+
+    def consenter(self, student_id) -> ParentConsent | None:
+        """The last parent who left a contact when giving permission, also if they withdrew."""
+        return self.db.scalar(
+            select(ParentConsent)
+            .where(
+                ParentConsent.student_id == student_id, ParentConsent.given_by_contact.is_not(None)
+            )
+            .order_by(ParentConsent.id.desc())
+            .limit(1)
+        )
 
     def user(self, user_id) -> User | None:
         return self.db.get(User, user_id) if user_id else None

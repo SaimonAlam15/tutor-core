@@ -23,6 +23,7 @@ def _student(client, username="rafi_7", name="Rafi") -> dict:
     body = {
         "display_name": name,
         "grade": 7,
+        "date_of_birth": "2013-01-01",
         "board": "edexcel",
         "username": username,
         "password": PASSWORD,

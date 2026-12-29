@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -25,5 +26,16 @@ class TokenResponse(BaseModel):
 Password = Annotated[str, Field(min_length=8, max_length=200)]
 
 
+class PasswordConfirm(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+class DeletionScheduled(BaseModel):
+    """The account can't be used any more; its data is deleted for good on this date."""
+
+    deletion_due: datetime
+
+
 class SignupOptions(BaseModel):
     code_required: bool
+    privacy_contact: str | None  # who runs the app and how to reach them, for the privacy notice

@@ -1,5 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ApiError, api, logout } from "../../api";
+import { DeleteAccountPanel } from "../../components/DeleteAccountPanel";
 import { type ParentProfile, REPORT_FREQUENCIES, type ReportFrequency } from "../../types";
 
 export function ParentProfilePage() {
@@ -89,6 +91,19 @@ export function ParentProfilePage() {
           {busy ? "Saving…" : saved ? "Saved" : "Save changes"}
         </button>
       </form>
+      <DeleteAccountPanel
+        title="Delete my account"
+        path="/parents/me/deletion"
+        onDeleted={() => logout()}
+      >
+        You're signed out straight away, and your details are erased for good after 7 days. Your
+        children's accounts stay, but they can't use the tutor if you're the parent who agreed to
+        it. To delete a child's account too, do that first from their page.
+      </DeleteAccountPanel>
+      <p className="small">
+        <Link to="/privacy">Privacy notice</Link>
+      </p>
+
       <button className="secondary wide" onClick={() => logout()}>
         Sign out
       </button>

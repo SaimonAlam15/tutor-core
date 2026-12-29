@@ -16,8 +16,8 @@ def bearer(r) -> dict:
 def family(db_factory):
     """(client, parent auth, child auth, child id). The client itself is signed in as nobody."""
 
-    def make(provider=None, email="nadia@example.com", child="rafi_7"):
-        client = signed_out_client(db_factory, provider)
+    def make(provider=None, email="nadia@example.com", child="rafi_7", **settings):
+        client = signed_out_client(db_factory, provider, **settings)
         parent = bearer(
             client.post(
                 "/parents/register",
@@ -29,9 +29,11 @@ def family(db_factory):
             json={
                 "display_name": "Rafi",
                 "grade": 7,
+                "date_of_birth": "2013-01-01",
                 "board": "edexcel",
                 "username": child,
                 "password": PASSWORD,
+                "consent": True,
             },
             headers=parent,
         )
