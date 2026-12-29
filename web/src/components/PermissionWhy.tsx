@@ -3,8 +3,8 @@
 export function PermissionWhy() {
   return (
     <p>
-      <strong>Why?</strong> This tutor uses AI, and your questions are sent to an AI company to get
-      answers. For school students, a parent or guardian needs to say that's OK first.
+      <strong>Why?</strong> The tutor uses AI, and we need to make sure that a guardian or parent is
+      okay with that.
     </p>
   );
 }
