@@ -201,6 +201,8 @@ export interface ParentProfile {
 /** A linked child's account, as the parent sees it. */
 export interface ChildProfile extends StudentProfile {
   deletion_due: string | null; // set while the account is waiting to be deleted
+  username: string | null; // what they sign in with, unless it's an email
+  has_email: boolean; // then they reset a forgotten password by email themselves
   link_requests: number; // adults waiting for this parent to approve them
 }
 

@@ -11,6 +11,9 @@ GOOD = {
     "cookie_secure": True,
     "tutor_provider": "openai",
     "privacy_contact": "Tutor team, privacy@example.com",
+    "smtp_host": "smtp.example.com",
+    "mail_from": "hello@example.com",
+    "app_url": "https://tutor.example.com/",
 }
 
 
@@ -26,6 +29,10 @@ def test_production_with_real_settings_starts():
         ({"cookie_secure": False}, "COOKIE_SECURE"),
         ({"tutor_provider": "mock"}, "TUTOR_PROVIDER"),
         ({"privacy_contact": " "}, "PRIVACY_CONTACT"),
+        ({"smtp_host": None}, "SMTP_HOST"),
+        ({"mail_from": None}, "MAIL_FROM"),
+        ({"smtp_starttls": False}, "SMTP_STARTTLS"),
+        ({"app_url": "http://tutor.example.com"}, "APP_URL"),
     ],
 )
 def test_production_refuses_dev_defaults(change, message):

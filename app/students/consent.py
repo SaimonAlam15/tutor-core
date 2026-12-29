@@ -38,7 +38,7 @@ from .schemas import (
 
 # The version of the privacy notice people agree to. Change it here and in web/src/privacy.ts
 # whenever the notice's meaning changes (a test checks that the two match).
-PRIVACY_NOTICE_VERSION = "2026-12-28b"
+PRIVACY_NOTICE_VERSION = "2026-12-29"
 
 ADULT = 18
 TEEN = 13  # younger students always need a parent to agree themselves

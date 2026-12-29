@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { ChildAdults } from "../../components/ChildAdults";
+import { ChildPasswordPanel } from "../../components/ChildPasswordPanel";
 import { ConsentCheck } from "../../components/ConsentCheck";
 import { DeleteAccountPanel } from "../../components/DeleteAccountPanel";
 import { formatDate } from "../../format";
@@ -102,6 +103,8 @@ export function ChildAccountPage() {
           </section>}
 
           <ChildAdults childId={child.id} name={name} />
+
+          {!adult && <ChildPasswordPanel child={child} />}
 
           {!adult && <DeleteAccountPanel<ChildProfile>
             title={`Delete ${name}'s account`}

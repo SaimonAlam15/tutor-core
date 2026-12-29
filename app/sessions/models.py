@@ -158,6 +158,8 @@ class SafetyFlag(Base):
     )
     student_input: Mapped[str | None] = mapped_column(Text)  # what the student wrote
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # when the admins were emailed about it (app/safety/alerts.py); empty: not yet
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
     outcome: Mapped[ReviewOutcome | None] = mapped_column(str_enum(ReviewOutcome))

@@ -1,13 +1,31 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from fastapi.responses import JSONResponse
 
 from ..core.config import Settings, get_settings
+from ..core.mail import Mailer, get_mailer
 from .deps import get_auth_service
 from .http import COOKIE_PATH, REFRESH_COOKIE, token_response
 from .pilot import LoginThrottle, get_login_throttle
-from .schemas import LoginRequest, RefreshRequest, SignupOptions, TokenResponse
+from .schemas import (
+    Done,
+    ForgotPassword,
+    LoginRequest,
+    RefreshRequest,
+    ResetPassword,
+    SignupOptions,
+    TokenResponse,
+)
 from .service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -87,6 +105,63 @@ def logout(
     if raw:
         auth.logout(raw)
     response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
+
+
+@router.post(
+    "/forgot-password",
+    response_model=Done,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={429: {"description": "Too many requests from this address; see Retry-After"}},
+)
+def forgot_password(
+    body: ForgotPassword,
+    request: Request,
+    background: BackgroundTasks,
+    auth: AuthService = Depends(get_auth_service),
+    settings: Settings = Depends(get_settings),
+    mailer: Mailer = Depends(get_mailer),
+    throttle: LoginThrottle = Depends(get_login_throttle),
+) -> Done:
+    """Emails a link to set a new password. The answer is always the same, so nobody can use this
+    to find out who has an account; the email is sent afterwards, so the timing doesn't say."""
+    ip = request.client.host if request.client else "unknown"
+    wait = throttle.retry_after(ip, "forgot-password", settings)
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"too many requests; try again in {max(1, round(wait / 60))} min",
+            headers={"Retry-After": str(wait)},
+        )
+    throttle.failed(ip, "forgot-password")  # every request counts, whoever it is for
+    started = auth.start_reset(body.login)
+    if started:
+        email, token = started
+        # the token is after the #, which browsers don't send, so it stays out of server logs
+        link = f"{settings.app_url}/app/reset-password#{token}"
+        background.add_task(
+            mailer.send_or_log,
+            [email],
+            f"Set a new {settings.app_name} password",
+            f"Someone asked to reset the password for your {settings.app_name} account. To choose "
+            f"a new one, open this link:\n\n{link}\n\nIt works once, for "
+            f"{settings.reset_minutes} minutes. If this wasn't you, ignore this email: your "
+            "password stays the same.\n",
+        )
+    return Done()
+
+
+@router.post(
+    "/reset-password",
+    response_model=Done,
+    responses={410: {"description": "The link was used, has expired or never existed"}},
+)
+def reset_password(body: ResetPassword, auth: AuthService = Depends(get_auth_service)) -> Done:
+    """Sets the new password and signs the account out everywhere."""
+    if not auth.finish_reset(body.token, body.password):
+        raise HTTPException(
+            status.HTTP_410_GONE, "this link has expired or was already used; ask for a new one"
+        )
+    return Done()
 
 
 @router.get("/signup-options", response_model=SignupOptions)

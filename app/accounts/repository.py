@@ -7,10 +7,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .models import RefreshToken, User
+from .models import PasswordReset, RefreshToken, User
 
 
 class UserRepository:
@@ -58,3 +58,34 @@ class RefreshTokenRepository:
             .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
             .values(revoked_at=when)
         )
+
+
+class PasswordResetRepository:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def add(self, reset: PasswordReset) -> PasswordReset:
+        self.db.add(reset)
+        self.db.flush()
+        return reset
+
+    def delete_expired(self, user_id: uuid.UUID, now: datetime) -> None:
+        self.db.execute(
+            delete(PasswordReset).where(
+                PasswordReset.user_id == user_id, PasswordReset.expires_at <= now
+            )
+        )
+
+    def count(self, user_id: uuid.UUID) -> int:
+        return self.db.scalar(
+            select(func.count()).select_from(PasswordReset).where(PasswordReset.user_id == user_id)
+        )
+
+    def get_by_hash_for_update(self, token_hash: str) -> PasswordReset | None:
+        """Locks the row, so a link can't be used twice at the same moment."""
+        return self.db.scalar(
+            select(PasswordReset).where(PasswordReset.token_hash == token_hash).with_for_update()
+        )
+
+    def delete_all_for_user(self, user_id: uuid.UUID) -> None:
+        self.db.execute(delete(PasswordReset).where(PasswordReset.user_id == user_id))

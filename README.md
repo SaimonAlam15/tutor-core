@@ -225,15 +225,6 @@ on the server:
 uv run python -m app.accounts.create_admin admin@example.com   # asks for the password twice
 ```
 
-If someone forgets their password (students, parents or admins), set a new one on the server.
-Passwords are stored only as argon2 hashes, so the old one can't be looked up. This also signs the
-account out on every device. There's no "forgot password" screen yet because the app sends no email.
-
-```
-uv run python -m app.accounts.reset_password rafi_7   # email or username; asks twice
-make password login=rafi_7                            # the same, in Docker
-```
-
 ```
 GET  /admin/safety-flags                  unreviewed queue: accounts being deleted first, then oldest; total for a badge
 GET  /admin/safety-flags?reviewed=true    past reviews, newest first (limit/offset to page)
@@ -241,8 +232,47 @@ GET  /admin/safety-flags/{id}             the flag + the whole session + the lin
 POST /admin/safety-flags/{id}/review      {"outcome": "contact_parent", "note": "..."} (once; 409 after)
 ```
 
+**Alerts:** within about 30 seconds of a flag, every admin account gets an email with a link to it. Create the
+admin with an address someone reads. The email leaves out the student's name and words. If it can't be sent, the
+API logs why and keeps trying; `safety_flags.alerted_at` says when it went out. Still check the queue daily.
+
 Outcomes: `false_alarm`, `monitor`, `contact_parent`, `escalate`. Students and parents get 403.
 The admin screen for this is in the PWA at `/app/admin/safety` (see "Web app" below).
+
+### Email and forgotten passwords
+
+Email goes through any SMTP service (`app/core/mail.py`). In `.env`, for testing with your own Gmail:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=abcdefghijklmnop   # an app password (https://myaccount.google.com/apppasswords), without the
+                                 # spaces. Google only offers them with 2-Step Verification on
+APP_URL=http://localhost:8003    # where links in emails go; docker-compose.yml sets this one for you.
+                                 # Running directly: http://localhost:5173 (npm run dev) or :8001 (built app)
+```
+
+Run `docker compose up -d` after changing `.env`, then `make email to=you@gmail.com` (directly:
+`uv run python -m app.core.mail you@gmail.com`). Without `SMTP_HOST`, dev writes emails to the API's log,
+links included. For a company address later, change `SMTP_*` and set `MAIL_FROM` (the sender, if it isn't
+`SMTP_USER`) and `APP_NAME` (default "Tutor"). Port 587 uses STARTTLS; set `SMTP_PORT=465` for TLS. Production
+won't start without `SMTP_HOST`, a sender and an `https://` `APP_URL`.
+
+Three ways to a new password. Each signs the account out on every device:
+
+| Who | How |
+| --- | --- |
+| has an email | "Forgot password?" on the sign-in page emails a link that works once, for `RESET_MINUTES` (60). At most 3 unexpired links per account. The page never says whether an account exists |
+| student with only a username | a linked parent sets it on the child's "Account and privacy" page |
+| neither | an admin runs the command below |
+
+After a parent sets a student's password they could sign in as the student, so messages flagged as a safety
+concern before then no longer show in the student's chats (`users.parent_reset_at`). Admins still see them.
+
+```
+uv run python -m app.accounts.reset_password rafi_7   # email or username; asks twice
+make password login=rafi_7                            # the same, in Docker
+```
 
 ### AI cost per student (admins)
 
@@ -275,8 +305,8 @@ in `REPORT_TIMEZONE`.
 Settings that keep a public deployment from being used (and paid for) by strangers:
 
 ```
-APP_ENV=production            # refuses to start with the dev JWT secret, COOKIE_SECURE=false
-                              # or TUTOR_PROVIDER=mock
+APP_ENV=production            # refuses to start with the dev JWT secret, COOKIE_SECURE=false,
+                              # TUTOR_PROVIDER=mock or no email settings
 JWT_SECRET=...                # 32+ random characters: python -c "import secrets; print(secrets.token_urlsafe(48))"
 SIGNUP_CODE=dhaka-pilot       # students and parents need it to register (case and spaces
                               # ignored); unset = open sign-up. Parent-created children don't.
@@ -284,6 +314,8 @@ DAILY_QUESTION_LIMIT=20       # new questions per student per day (REPORT_TIMEZO
 MAX_TURNS_PER_SESSION=30      # tutor turns in one question; 0 = none
 LOGIN_MAX_FAILURES=10         # failed sign-ins per IP + login ...
 LOGIN_WINDOW_MINUTES=15       # ... in this window, then /auth/login answers 429 + Retry-After
+SMTP_HOST=...                 # and SMTP_USER, SMTP_PASSWORD, MAIL_FROM: see "Email and forgotten passwords"
+APP_URL=https://tutor.example.com   # where links in emails go
 PRIVACY_CONTACT="Tutor team, privacy@example.com"   # shown in the privacy notice; production needs it
 TEEN_CONSENT=parent_link   # or student_tick: from 13, the student confirms that a parent agreed
 ```

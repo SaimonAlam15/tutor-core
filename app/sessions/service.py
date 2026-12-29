@@ -718,9 +718,23 @@ def to_summary(qs: QuestionSession, rules: LadderRules) -> SessionSummary:
 def to_detail(qs: QuestionSession, rules: LadderRules) -> SessionDetail:
     return SessionDetail(
         **to_summary(qs, rules).model_dump(),
-        turns=[TurnView.model_validate(t) for t in qs.turns],
+        turns=[TurnView.model_validate(t) for t in _shown_turns(qs)],
         other_mode_session_id=other_mode_session_id(qs),
     )
+
+
+def _shown_turns(qs: QuestionSession) -> list[SessionTurn]:
+    """Every turn, except after a parent set the student's password: they can sign in as the
+    student now, and parents never see messages flagged as a safety concern."""
+    student = object_session(qs).get(Student, qs.student_id) if qs.student_id else None
+    reset_at = student.user.parent_reset_at if student else None
+    if reset_at is None:
+        return list(qs.turns)
+    return [
+        t
+        for t in qs.turns
+        if t.created_at > reset_at or not (t.reply.get("flags") or {}).get("safety_concern")
+    ]
 
 
 def other_mode_session_id(qs: QuestionSession) -> uuid.UUID | None:

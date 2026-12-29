@@ -113,6 +113,11 @@ export function PrivacyPage() {
           data, and keeps it for up to 30 days to check for misuse, or longer if the law or
           someone's safety requires it.
         </li>
+        <li>
+          <strong>Our email service</strong> delivers our emails, such as a link to reset a
+          password, so it gets the email address on the account. When a message raises a safety
+          worry we email our team, without the student's name or what they wrote.
+        </li>
       </ul>
 
       <h2>How long we keep it</h2>

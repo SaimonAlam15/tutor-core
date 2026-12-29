@@ -8,15 +8,20 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from ..core.config import Settings
-from .models import RefreshToken, Role, User
-from .repository import RefreshTokenRepository, UserRepository
+from .models import PasswordReset, RefreshToken, Role, User
+from .repository import PasswordResetRepository, RefreshTokenRepository, UserRepository
 from .security import (
     create_access_token,
     hash_password,
     hash_refresh_token,
+    hash_token,
+    new_opaque_token,
     new_refresh_token,
     verify_password,
 )
+
+# links one account can have waiting at once, so nobody can fill someone's inbox
+MAX_WAITING_RESETS = 3
 
 # checked when the login doesn't exist, so a wrong email takes as long as a wrong password
 _DUMMY_HASH = hash_password("not-a-real-password")
@@ -39,6 +44,7 @@ class AuthService:
         self.db = db
         self.users = users
         self.tokens = tokens
+        self.resets = PasswordResetRepository(db)
         self.settings = settings
 
     def authenticate(self, login: str, password: str) -> User | None:
@@ -117,8 +123,43 @@ class AuthService:
             User(email=email, username=username, password_hash=hash_password(password), role=role)
         )
 
+    def start_reset(self, login: str) -> tuple[str, str] | None:
+        """For "Forgot password?": (email address, raw token to send there). None if there is
+        nobody to email: no such account, no email on it, being deleted, or already sent
+        MAX_WAITING_RESETS links. The caller must answer the same way in every case. Commits."""
+        user = self.users.get_by_login(login.strip().lower())
+        if user is None or user.email is None or user.deletion_requested_at is not None:
+            return None
+        now = _now()
+        self.resets.delete_expired(user.id, now)
+        if self.resets.count(user.id) >= MAX_WAITING_RESETS:
+            self.db.commit()
+            return None
+        raw, token_hash = new_opaque_token()
+        self.resets.add(
+            PasswordReset(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=now + timedelta(minutes=self.settings.reset_minutes),
+            )
+        )
+        self.db.commit()
+        return user.email, raw
+
+    def finish_reset(self, raw: str, password: str) -> bool:
+        """Sets the password with an emailed token. False if it's unknown, used or expired."""
+        reset = self.resets.get_by_hash_for_update(hash_token(raw))
+        user = self.users.get(reset.user_id) if reset and reset.expires_at > _now() else None
+        if user is None or user.deletion_requested_at is not None:
+            self.db.rollback()  # release the row lock
+            return False
+        self.set_password(user, password)
+        return True
+
     def set_password(self, user: User, password: str) -> None:
-        """Replace the password and sign the user out on every device. Commits."""
+        """Replace the password, sign the user out on every device and cancel any reset links.
+        Commits."""
+        self.resets.delete_all_for_user(user.id)
         user.password_hash = hash_password(password)
         self.tokens.revoke_all_for_user(user.id, _now())
         self.db.commit()
