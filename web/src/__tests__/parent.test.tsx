@@ -18,6 +18,7 @@ const child = {
   permission: "given",
   parent_refused: false,
   deletion_due: null,
+  link_requests: 0,
 };
 const summary = {
   id: "sess1",
@@ -290,7 +291,7 @@ describe("invite links", () => {
         return [200, { access_token: token("parent") }];
       }
       if (url === "/invites/tok1/accept" && signedIn) {
-        return [200, { parent_id: "p1", student_id: "c1", linked_with: "Rafi" }];
+        return [200, { parent_id: "p1", student_id: "c1", linked_with: "Rafi", status: "linked" }];
       }
       if (url === "/parents/me/children") return [200, []];
       return [404, {}];

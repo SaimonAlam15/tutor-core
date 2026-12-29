@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from ..accounts.models import Role
 from ..accounts.schemas import Password
+from ..students.models import Permission
 from ..students.schemas import StudentAccountCreate, StudentProfile
 from .models import ReportFrequency
 
@@ -50,6 +51,63 @@ class ChildProfile(StudentProfile):
     """What a parent sees about a linked child's account."""
 
     deletion_due: datetime | None  # set while the account is waiting to be deleted
+    link_requests: int  # adults waiting for this parent to approve them
+
+
+class LinkedAdult(BaseModel):
+    parent_id: uuid.UUID
+    display_name: str
+    linked_at: datetime
+    is_you: bool
+
+
+class LinkRequestView(BaseModel):
+    """An adult asking to be linked. The email helps the parent check who it really is."""
+
+    id: int
+    display_name: str
+    email: str | None
+    asked_at: datetime
+
+
+class ChildAdults(BaseModel):
+    adults: list[LinkedAdult]
+    requests: list[LinkRequestView]
+    limit: int  # the most adults one child can have
+
+
+class MyLinkRequest(BaseModel):
+    """A link this parent is waiting for."""
+
+    child_name: str
+    asked_at: datetime
+
+
+class AdminAdult(BaseModel):
+    parent_id: uuid.UUID
+    display_name: str
+    email: str | None
+    linked_at: datetime
+
+
+class AdminConsenter(BaseModel):
+    """The last parent who agreed through a link, without an account."""
+
+    name: str
+    contact: str
+
+
+class AdminFamily(BaseModel):
+    student_id: uuid.UUID
+    display_name: str
+    grade: int
+    login: str
+    date_of_birth: date | None
+    permission: Permission
+    permission_from: AdminConsenter | None
+    deletion_due: datetime | None
+    adults: list[AdminAdult]
+    requests: list[LinkRequestView]
 
 
 class InviteCreated(BaseModel):
@@ -81,3 +139,4 @@ class InviteAccepted(BaseModel):
     parent_id: uuid.UUID
     student_id: uuid.UUID
     linked_with: str  # the other person's display name
+    status: Literal["linked", "waiting"]  # waiting: the child's other parent decides

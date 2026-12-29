@@ -326,6 +326,16 @@ uv run python -m app.privacy.purge             # --dry-run only counts them; `ma
 - **End of the pilot:** the notice promises to erase everyone's data 30 days after the pilot ends, except
   for families who choose to continue. Nothing in the app does this yet.
 
+### Who can see a child
+
+- The first parent is linked straight away. After that, an adult who accepts an invite (or whose invite
+  the child accepts) waits in `link_requests` until a linked parent approves. They see nothing before that.
+- At most `MAX_PARENTS_PER_CHILD` (3) adults per child. Every linked parent sees who the others are.
+- Parents can't remove each other. Admins do, at `/app/admin/families`, where they can also answer a
+  request if the linked parent can't be reached. If the removed adult gave the consent, it ends too.
+- The same page counts the students who are still waiting for permission, and lets an admin take back a
+  permission, delete or keep an account, or correct a date of birth when a parent or student asks.
+
 Adding a module (e.g. `students/`): give it its own `router.py`, `schemas.py` and `service.py`,
 and include its router in `main.py`. If it has tables, add `models.py` (on `core.db.Base`),
 import it in `migrations/env.py`, and generate a migration. Keep routers thin (HTTP only), put

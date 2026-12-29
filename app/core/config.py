@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     invite_days: int = 7
+    # adults who can be linked to one child (two parents and a guardian)
+    max_parents_per_child: int = Field(default=3, ge=1)
     # parent reports group activity into days in this time zone
     report_timezone: str = "Asia/Dhaka"
     cookie_secure: bool = True  # False only for local http://

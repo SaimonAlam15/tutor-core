@@ -17,6 +17,7 @@ const child = {
   permission: "given",
   parent_refused: false,
   deletion_due: null as string | null,
+  link_requests: 0,
 };
 const URL_ = "/parents/me/children/c1";
 
@@ -221,6 +222,7 @@ describe("a child's account page", () => {
   it("deletes the account after a password, and can undo it", async () => {
     const user = open("/child/c1/account", "parent", (url, method, body) => {
       if (url === URL_) return [200, child];
+      if (url === `${URL_}/adults`) return [200, { adults: [], requests: [], limit: 3 }];
       if (url === `${URL_}/deletion` && method === "POST") {
         if ((body as { password: string }).password !== "right-one")
           return [403, { detail: "that password isn't right" }];

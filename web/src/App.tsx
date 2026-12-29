@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { logout, refresh } from "./api";
 import { useAuth } from "./auth";
+import { FamiliesPage } from "./pages/admin/FamiliesPage";
 import { FlagDetailPage } from "./pages/admin/FlagDetailPage";
 import { FlagQueuePage } from "./pages/admin/FlagQueuePage";
 import { pendingInvite } from "./invite";
@@ -73,7 +74,11 @@ function AdminApp() {
         <Link to="/admin/safety" className="brand">
           Tutor admin
         </Link>
-        <SignOutButton />
+        <nav className="topnav">
+          <NavLink to="/admin/safety">Safety flags</NavLink>
+          <NavLink to="/admin/families">Families</NavLink>
+          <SignOutButton />
+        </nav>
       </header>
       <main>
         <Routes>
@@ -81,6 +86,7 @@ function AdminApp() {
           <Route path="/" element={<FlagQueuePage />} />
           <Route path="/admin/safety" element={<FlagQueuePage />} />
           <Route path="/admin/safety/:flagId" element={<FlagDetailPage />} />
+          <Route path="/admin/families" element={<FamiliesPage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           {PERMISSION_ROUTES}

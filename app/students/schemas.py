@@ -134,3 +134,14 @@ class GivenConsent(BaseModel):
     given_at: datetime
     active: bool
     deletion_due: datetime | None
+
+
+class PermissionCounts(BaseModel):
+    """For admins. Every student who can't use the tutor is in exactly one of the last four."""
+
+    students: int  # accounts, without those being deleted
+    allowed: int
+    no_link: int  # no parent has answered, and the student hasn't made a link to send
+    no_answer: int  # the student made a link, but no parent has answered
+    refused: int  # a parent said no, or took the permission back
+    ended: int  # it ended for another reason, e.g. the parent who gave it left

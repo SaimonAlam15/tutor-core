@@ -32,12 +32,13 @@ from .schemas import (
     ConsentLinkCreated,
     ConsentLinkPreview,
     GivenConsent,
+    PermissionCounts,
     StudentProfile,
 )
 
 # The version of the privacy notice people agree to. Change it here and in web/src/privacy.ts
 # whenever the notice's meaning changes (a test checks that the two match).
-PRIVACY_NOTICE_VERSION = "2026-12-28"
+PRIVACY_NOTICE_VERSION = "2026-12-28b"
 
 ADULT = 18
 TEEN = 13  # younger students always need a parent to agree themselves
@@ -171,6 +172,36 @@ class ConsentService:
             active.withdrawn_by_user_id = by.id
             active.refused = refused
             self.db.flush()
+
+    # --- admins
+
+    def counts(self) -> PermissionCounts:
+        """How many students are stuck at each step. Reads every student, which is fine for a
+        pilot; count in SQL before there are many thousands."""
+        students = self.students.all_with_consents()
+        sent = self.consents.students_with_links()
+        stuck = [
+            s
+            for s in students
+            if self.permission(s) not in (Permission.GIVEN, Permission.NOT_NEEDED)
+        ]
+        unanswered = [s for s in stuck if not s.consents]
+        refused = sum(_refused(s) for s in stuck)
+        return PermissionCounts(
+            students=len(students),
+            allowed=len(students) - len(stuck),
+            no_link=sum(s.id not in sent for s in unanswered),
+            no_answer=sum(s.id in sent for s in unanswered),
+            refused=refused,
+            ended=len(stuck) - len(unanswered) - refused,
+        )
+
+    def contact(self, student: Student) -> tuple[str, str] | None:
+        """Name and contact of the last parent who agreed through a link, if any."""
+        for c in reversed(student.consents):
+            if c.given_by_contact:
+                return c.given_by_name, c.given_by_contact
+        return None
 
     # --- a parent without an account, holding the student's link
 
